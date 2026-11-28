@@ -12,24 +12,11 @@ RUN npm install --ignore-scripts --legacy-peer-deps
 FROM node:20-alpine AS runner
 WORKDIR /app
 
-# Install runtime dependencies
-RUN apk add --no-cache openssl sqlite
-# Install specific prisma version globally to ensure entrypoint works
-RUN npm install -g prisma@5.22.0
-
 ENV NODE_ENV development
-ENV DATABASE_URL="file:/app/data/dev.db"
-
-# Create data directory
-RUN mkdir -p /app/data
-RUN chown -R node:node /app/data
 
 # Copy dependencies
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-
-# Generate Prisma Client
-RUN npx prisma generate
 
 # Ensure entrypoint is executable and has Linux line endings
 RUN sed -i 's/\r$//' ./docker-entrypoint.sh && chmod +x ./docker-entrypoint.sh

@@ -6,17 +6,18 @@ import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import {
     Card,
+    CardBody,
     Button,
     Input,
     Badge,
-    Avatar,
     Table,
     Pagination,
     Select,
+    Modal,
     type TableColumn,
 } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { formatDate, formatNumber, cn } from "@/lib/utils";
 import {
     FileText,
     Plus,
@@ -25,312 +26,293 @@ import {
     Trash2,
     Loader2,
     Globe,
-    GlobeLock,
-    Eye,
-    BookOpen,
-    BarChart3,
-    AlertTriangle,
+    Archive,
+    Send,
     CheckCircle2,
+    XCircle,
+    Eye,
     Clock,
+    AlertTriangle,
 } from "lucide-react";
-import { usePostList, useDeletePost, useUpdatePost } from "@/features/posts/hooks/usePosts";
+import {
+    usePostList,
+    usePaginatedPostList,
+    useDeletePost,
+    useSubmitPost,
+    usePublishPost,
+    useArchivePost,
+    useApprovePost,
+    useRejectPost,
+} from "@/features/posts/hooks/usePosts";
 import { useReviewMode } from "@/providers/ReviewModeProvider";
-import { Post as PrismaPost } from "@prisma/client";
-import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/store/auth.store";
+import { getUserRoleName, type Post, type PostStatus } from "@/types/api";
 
-/**
- * Status filter options
- */
 const statusOptions = [
     { value: "all", label: "All Status" },
-    { value: "published", label: "Published" },
-    { value: "draft", label: "Draft" },
+    { value: "PUBLISHED", label: "Published" },
+    { value: "PENDING", label: "Pending Review" },
+    { value: "DRAFT", label: "Draft" },
+    { value: "ARCHIVED", label: "Archived" },
 ];
 
-// Extend PrismaPost to include relation fields and mock analytics
-interface PostWithRelations extends PrismaPost {
-    category?: { name: string } | null;
-}
+const statusBadgeMap: Record<string, "success" | "warning" | "info" | "default"> = {
+    PUBLISHED: "success",
+    PENDING: "info",
+    DRAFT: "warning",
+    ARCHIVED: "default",
+};
 
-interface PostWithAnalytics extends PostWithRelations {
-    views: number;
-    reads: number;
-    readRate: number;
-    seoScore: number;
-    isOutdated: boolean;
-}
-
-// Generate mock analytics data for a post
-function withMockAnalytics(post: PostWithRelations, index: number): PostWithAnalytics {
-    // Use deterministic math based on index and post ID length for consistent ssr/client rendering
-    const baseSeed = index * 100 + (post.id ? post.id.length : 0);
-    const views = 1200 + (baseSeed % 1000) + (15 - (index % 15)) * 120;
-    const readRate = 40 + (baseSeed % 50);
-    const reads = Math.floor(views * readRate / 100);
-    const seoScore = 60 + (baseSeed % 40);
-    const isOutdated = index % 4 === 0;
-    return { ...post, views, reads, readRate, seoScore, isOutdated };
-}
-
-/**
- * Posts list page (Enhanced)
- * Shows all posts with analytics columns, publish/unpublish, and improved UX
- */
 export default function PostsPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
-    const [quickFilter, setQuickFilter] = useState<"all" | "seo-issues" | "outdated" | "high-perf">("all");
+    const [quickFilter, setQuickFilter] = useState<"all" | "seo-issues" | "high-perf">("all");
     const [currentPage, setCurrentPage] = useState(1);
     const { isReviewMode } = useReviewMode();
+    const user = useAuthStore((s) => s.user);
+    const isAdmin = getUserRoleName(user?.role) === "Admin";
     const itemsPerPage = 10;
 
-    // Posts Query
-    const { data: postsData, isLoading, error } = usePostList();
-    const rawPosts = (postsData as PostWithRelations[]) || [];
-    const posts: PostWithAnalytics[] = rawPosts.map((p, i) => withMockAnalytics(p, i));
+    const { data: posts = [], isLoading: isListLoading, error: listError } = usePostList({ limit: 100 });
+    const { data: paginatedPage, isLoading: isPageLoading, error: pageError } = usePaginatedPostList(
+        {
+            limit: itemsPerPage,
+            offset: (currentPage - 1) * itemsPerPage,
+            status: statusFilter !== "all" ? (statusFilter as PostStatus) : undefined,
+            search: searchQuery.trim() || undefined,
+        },
+        quickFilter === "all"
+    );
+    const isLoading = quickFilter === "all" ? isPageLoading : isListLoading;
+    const error = quickFilter === "all" ? pageError : listError;
 
-    // Mutations
     const deletePostMutation = useDeletePost();
-    const updatePostMutation = useUpdatePost();
+    const submitPostMutation = useSubmitPost();
+    const publishPostMutation = usePublishPost();
+    const archivePostMutation = useArchivePost();
+    const approvePostMutation = useApprovePost();
+    const rejectPostMutation = useRejectPost();
 
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-    const [deletingPost, setDeletingPost] = useState<PostWithAnalytics | null>(null);
+    const [deletingPost, setDeletingPost] = useState<Post | null>(null);
+    const [rejectingPost, setRejectingPost] = useState<Post | null>(null);
+    const [rejectReason, setRejectReason] = useState("");
 
-    const handleOpenDelete = (post: PostWithAnalytics) => {
+    const handleOpenDelete = (post: Post) => {
         setDeletingPost(post);
         setIsDeleteOpen(true);
     };
 
     const handleDelete = async () => {
-        if (deletingPost) {
-            try {
-                await deletePostMutation.mutateAsync(deletingPost.id);
-                setIsDeleteOpen(false);
-                setDeletingPost(null);
-            } catch (err) {
-                console.error("Failed to delete post", err);
-            }
-        }
-    };
-
-    const handleTogglePublish = async (post: PostWithAnalytics) => {
+        if (!deletingPost) return;
         try {
-            await updatePostMutation.mutateAsync({
-                id: post.id,
-                data: { published: !post.published },
-            });
+            await deletePostMutation.mutateAsync(deletingPost.id);
+            setIsDeleteOpen(false);
+            setDeletingPost(null);
         } catch (err) {
-            console.error("Failed to toggle publish", err);
+            console.error("Failed to delete post", err);
         }
     };
 
-    // Filter posts
+    const handleReject = async () => {
+        if (!rejectingPost || !rejectReason.trim()) return;
+        try {
+            await rejectPostMutation.mutateAsync({
+                id: rejectingPost.id,
+                reason: rejectReason.trim(),
+            });
+            setRejectingPost(null);
+            setRejectReason("");
+        } catch (err) {
+            console.error("Failed to reject post", err);
+        }
+    };
+
     const filteredPosts = posts.filter((post) => {
-        const status = post.published ? "published" : "draft";
         const matchesSearch =
             post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            post.content.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesStatus = statusFilter === "all" || status === statusFilter;
+            (post.excerpt || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+            post.slug.toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesStatus = statusFilter === "all" || post.status === statusFilter;
 
         let matchesQuick = true;
-        if (quickFilter === "seo-issues") matchesQuick = post.seoScore < 85;
-        if (quickFilter === "outdated") matchesQuick = post.isOutdated;
-        if (quickFilter === "high-perf") matchesQuick = post.views > 1500;
+        if (quickFilter === "seo-issues") {
+            matchesQuick = !post.metaTitle || !post.metaDescription;
+        } else if (quickFilter === "high-perf") {
+            matchesQuick = (post.viewCount || 0) >= 100;
+        }
 
         return matchesSearch && matchesStatus && matchesQuick;
     });
 
-    // Paginate
-    const totalPages = Math.ceil(filteredPosts.length / itemsPerPage);
-    const paginatedPosts = filteredPosts.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
-    );
+    const totalPages =
+        quickFilter === "all"
+            ? Math.max(1, Math.ceil((paginatedPage?.count || 0) / itemsPerPage))
+            : Math.max(1, Math.ceil(filteredPosts.length / itemsPerPage));
+    const paginatedPosts =
+        quickFilter === "all"
+            ? paginatedPage?.items || []
+            : filteredPosts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-    const columns: TableColumn<PostWithAnalytics>[] = [
+    const columns: TableColumn<Post>[] = [
         {
             key: "title",
             header: "Post",
             render: (_, post) => (
-                <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
-                        <FileText size={18} className="text-slate-400" />
-                    </div>
-                    <div className="min-w-0">
-                        <p className="font-medium text-slate-800 truncate max-w-[280px]">
-                            {post.title}
-                        </p>
-                        <p className="text-xs text-slate-400 truncate max-w-[280px]">
-                            {post.slug}
-                        </p>
-                    </div>
-                </div>
-            ),
-        },
-        {
-            key: "seoScore",
-            header: "SEO",
-            align: "center",
-            render: (val) => {
-                const score = val as number;
-                return (
-                    <div className="flex flex-col items-center gap-1">
-                        <span className={cn(
-                            "text-[10px] font-bold tabular-nums",
-                            score >= 90 ? "text-emerald-600" : score >= 80 ? "text-blue-600" : "text-amber-600"
-                        )}>
-                            {score}
-                        </span>
-                        <div className="w-12 h-1 bg-slate-100 rounded-full overflow-hidden">
-                            <div
-                                className={cn(
-                                    "h-full rounded-full transition-all duration-500",
-                                    score >= 90 ? "bg-emerald-500" : score >= 80 ? "bg-blue-500" : "bg-amber-500"
-                                )}
-                                style={{ width: `${score}%` }}
-                            />
-                        </div>
-                    </div>
-                );
-            },
-        },
-        {
-            key: "published",
-            header: "Status",
-            render: (value, post) => {
-                const isPublished = value as boolean;
-                return (
-                    <div className="flex flex-col gap-1.5">
-                        <Badge
-                            variant={isPublished ? "success" : "warning"}
-                            dot
-                            size="sm"
-                        >
-                            {isPublished ? "Published" : "Draft"}
-                        </Badge>
-                        {post.isOutdated && (
-                            <Badge variant="warning" size="sm" className="bg-amber-50 text-[9px] border-amber-100 font-bold uppercase truncate">
-                                <Clock size={10} className="mr-1" /> Stale
-                            </Badge>
+                <div className="max-w-md py-1">
+                    <Link
+                        href={`/admin/posts/${post.id}/edit`}
+                        className="font-semibold text-slate-800 hover:text-indigo-600 transition-colors line-clamp-1"
+                    >
+                        {post.title}
+                    </Link>
+                    <div className="flex items-center gap-2 mt-1 text-xs text-slate-400">
+                        <span className="font-mono">/{post.slug}</span>
+                        {post.category?.name && (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium text-[10px]">
+                                {post.category.name}
+                            </span>
                         )}
+                        <span className="uppercase text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">
+                            {post.level}
+                        </span>
                     </div>
-                );
-            },
+                </div>
+            ),
         },
         {
-            key: "views",
-            header: "Views",
-            align: "right",
+            key: "status",
+            header: "Status",
             render: (_, post) => (
-                <div className="flex items-center justify-end gap-1.5">
-                    <Eye size={14} className="text-slate-400" />
-                    <span className="text-sm font-medium text-slate-700">
-                        {formatNumber(post.views)}
+                <div className="space-y-1">
+                    <Badge variant={statusBadgeMap[post.status] || "default"} dot>
+                        {post.status}
+                    </Badge>
+                    {post.rejectReason && (
+                        <p className="text-[10px] text-red-600 max-w-[160px] truncate" title={post.rejectReason}>
+                            Reason: {post.rejectReason}
+                        </p>
+                    )}
+                </div>
+            ),
+        },
+        {
+            key: "viewCount",
+            header: "Metrics",
+            render: (_, post) => (
+                <div className="flex items-center gap-3 text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1" title="Views">
+                        <Eye size={13} className="text-slate-400" />
+                        {formatNumber(post.viewCount || 0)}
+                    </span>
+                    <span className="inline-flex items-center gap-1" title="Reading time">
+                        <Clock size={13} className="text-slate-400" />
+                        {post.readingTime || 1}m
                     </span>
                 </div>
             ),
         },
         {
-            key: "reads",
-            header: "Reads",
-            align: "right",
-            render: (_, post) => (
-                <div className="flex items-center justify-end gap-1.5">
-                    <BookOpen size={14} className="text-slate-400" />
-                    <span className="text-sm font-medium text-slate-700">
-                        {formatNumber(post.reads)}
-                    </span>
-                </div>
-            ),
-        },
-        {
-            key: "readRate",
-            header: "Read Rate",
-            align: "right",
-            render: (_, post) => (
-                <span className={cn(
-                    "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium",
-                    post.readRate >= 70
-                        ? "bg-emerald-50 text-emerald-700"
-                        : post.readRate >= 50
-                            ? "bg-sky-50 text-sky-700"
-                            : "bg-slate-100 text-slate-600"
-                )}>
-                    {post.readRate}%
-                </span>
-            ),
-        },
-        {
-            key: "updatedAt",
-            header: "Updated",
-            align: "right",
+            key: "created_at",
+            header: "Created",
             render: (value) => (
-                <span className="text-sm text-slate-500">{formatDate(value as string)}</span>
+                <span className="text-xs text-slate-500">
+                    {value ? formatDate(value as string) : "—"}
+                </span>
             ),
         },
         {
             key: "actions",
             header: "",
-            width: "140px",
+            width: "220px",
             render: (_, post) => (
                 <div className="flex items-center justify-end gap-1">
+                    {!isReviewMode && post.status === "DRAFT" && (
+                        <>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                title="Submit for review"
+                                onClick={() => submitPostMutation.mutate(post.id)}
+                            >
+                                <Send size={15} className="text-blue-600" />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                title="Publish directly"
+                                onClick={() => publishPostMutation.mutate(post.id)}
+                            >
+                                <Globe size={15} className="text-emerald-600" />
+                            </Button>
+                        </>
+                    )}
+                    {!isReviewMode && post.status === "PENDING" && isAdmin && (
+                        <>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                title="Approve & Publish"
+                                onClick={() => approvePostMutation.mutate(post.id)}
+                            >
+                                <CheckCircle2 size={15} className="text-emerald-600" />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                title="Reject"
+                                onClick={() => setRejectingPost(post)}
+                            >
+                                <XCircle size={15} className="text-amber-600" />
+                            </Button>
+                        </>
+                    )}
+                    {!isReviewMode && post.status === "PUBLISHED" && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Archive"
+                            onClick={() => archivePostMutation.mutate(post.id)}
+                        >
+                            <Archive size={15} className="text-slate-500" />
+                        </Button>
+                    )}
                     <Link href={`/admin/posts/${post.id}/edit`}>
-                        <Button variant="ghost" size="sm" icon={Edit} title="Edit" />
+                        <Button variant="ghost" size="sm" title="Edit">
+                            <Edit size={15} />
+                        </Button>
                     </Link>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={post.published ? GlobeLock : Globe}
-                        className={cn(
-                            post.published
-                                ? "text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                                : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                        )}
-                        onClick={() => handleTogglePublish(post)}
-                        disabled={updatePostMutation.isPending || isReviewMode}
-                        title={post.published ? "Unpublish" : "Publish"}
-                    />
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={Trash2}
-                        className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                        onClick={() => handleOpenDelete(post)}
-                        disabled={deletePostMutation.isPending || isReviewMode}
-                        title="Delete"
-                    />
+                    {!isReviewMode && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Delete"
+                            onClick={() => handleOpenDelete(post)}
+                            className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                        >
+                            <Trash2 size={15} />
+                        </Button>
+                    )}
                 </div>
             ),
         },
     ];
 
-    // ─── Loading State ───────────────────────────────────────────────────────────
-
     if (isLoading) {
         return (
             <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
                 <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+                    <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
                     <p className="text-sm text-slate-500 font-medium">Loading posts...</p>
                 </div>
             </div>
         );
     }
 
-    // ─── Error State ─────────────────────────────────────────────────────────────
-
     if (error) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
-                <div className="flex flex-col items-center gap-3">
-                    <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center text-red-500">
-                        <FileText size={24} />
-                    </div>
-                    <p className="text-slate-800 font-medium">Failed to load posts</p>
-                    <Button onClick={() => window.location.reload()} variant="outline" size="sm">
-                        Try Again
-                    </Button>
-                </div>
+            <div className="p-6 bg-red-50 text-red-600 rounded-xl border border-red-100">
+                Error loading posts: {(error as Error).message}
             </div>
         );
     }
@@ -339,33 +321,25 @@ export default function PostsPage() {
         <PageWrapper className="space-y-6">
             <PageHeader
                 title="Posts"
-                description="Manage your blog posts and articles"
+                description="Manage articles, editorial workflow, and publishing"
                 icon={FileText}
                 breadcrumbs={[
                     { label: "Admin", href: "/admin/dashboard" },
                     { label: "Posts" },
                 ]}
                 actions={
-                    <div className="flex items-center gap-2">
-                        <Link href="/admin/analytics">
-                            <Button variant="outline" icon={BarChart3} size="sm">
-                                Analytics
-                            </Button>
-                        </Link>
-                        <Link href="/admin/posts/create">
-                            <Button icon={Plus}>New Post</Button>
-                        </Link>
-                    </div>
+                    <Link href="/admin/posts/create">
+                        <Button icon={Plus}>New Post</Button>
+                    </Link>
                 }
             />
 
-            {/* Filters */}
-            <Card className="bg-slate-50/50 border-slate-200/60 shadow-none">
-                <div className="space-y-4">
+            <Card>
+                <CardBody className="space-y-4">
                     <div className="flex flex-col sm:flex-row gap-4">
                         <div className="flex-1">
                             <Input
-                                placeholder="Search title or content..."
+                                placeholder="Search posts by title, slug, or excerpt..."
                                 value={searchQuery}
                                 onChange={(e) => {
                                     setSearchQuery(e.target.value);
@@ -375,7 +349,7 @@ export default function PostsPage() {
                                 fullWidth
                             />
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="w-48">
                             <Select
                                 options={statusOptions}
                                 value={statusFilter}
@@ -383,114 +357,113 @@ export default function PostsPage() {
                                     setStatusFilter(val);
                                     setCurrentPage(1);
                                 }}
-                                className="w-40"
+                                fullWidth
                             />
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200/60 mt-4">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center mr-2">
-                            Quick Filters:
-                        </span>
-                        <button
-                            onClick={() => setQuickFilter("all")}
-                            className={cn(
-                                "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all",
-                                quickFilter === "all" ? "bg-slate-800 text-white shadow-sm" : "bg-white text-slate-500 border border-slate-200 hover:bg-white hover:text-slate-800"
-                            )}
-                        >
-                            All
-                        </button>
-                        <button
-                            onClick={() => setQuickFilter("seo-issues")}
-                            className={cn(
-                                "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all flex items-center gap-1",
-                                quickFilter === "seo-issues" ? "bg-amber-500 text-white shadow-sm" : "bg-white text-amber-600 border border-amber-200 hover:bg-amber-50"
-                            )}
-                        >
-                            <AlertTriangle size={10} /> SEO Issues
-                        </button>
-                        <button
-                            onClick={() => setQuickFilter("outdated")}
-                            className={cn(
-                                "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all flex items-center gap-1",
-                                quickFilter === "outdated" ? "bg-indigo-500 text-white shadow-sm" : "bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50"
-                            )}
-                        >
-                            <Clock size={10} /> Outdated
-                        </button>
-                        <button
-                            onClick={() => setQuickFilter("high-perf")}
-                            className={cn(
-                                "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all flex items-center gap-1",
-                                quickFilter === "high-perf" ? "bg-emerald-500 text-white shadow-sm" : "bg-white text-emerald-600 border border-emerald-200 hover:bg-emerald-50"
-                            )}
-                        >
-                            <CheckCircle2 size={10} /> High Performance
-                        </button>
+                    <div className="flex flex-wrap gap-2">
+                        {[
+                            { id: "all", label: `All (${posts.length})` },
+                            {
+                                id: "seo-issues",
+                                label: `Missing SEO (${posts.filter((p) => !p.metaTitle || !p.metaDescription).length})`,
+                                icon: AlertTriangle,
+                            },
+                            {
+                                id: "high-perf",
+                                label: `100+ Views (${posts.filter((p) => (p.viewCount || 0) >= 100).length})`,
+                            },
+                        ].map((tab) => (
+                            <button
+                                key={tab.id}
+                                onClick={() => {
+                                    setQuickFilter(tab.id as typeof quickFilter);
+                                    setCurrentPage(1);
+                                }}
+                                className={cn(
+                                    "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors",
+                                    quickFilter === tab.id
+                                        ? "bg-slate-900 text-white"
+                                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                )}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
                     </div>
-                </div>
+                </CardBody>
             </Card>
 
-            {/* Posts Table or Empty State */}
-            {posts.length === 0 ? (
-                /* No posts at all */
-                <Card>
-                    <div className="flex flex-col items-center justify-center py-20">
-                        <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-4">
-                            <FileText className="w-8 h-8 text-slate-400" />
-                        </div>
-                        <p className="text-lg text-slate-700 font-medium mb-1">No posts yet</p>
-                        <p className="text-sm text-slate-500 mb-6 text-center max-w-sm">
-                            Start writing your first technical article. Posts will appear here once created.
-                        </p>
-                        <Link href="/admin/posts/create">
-                            <Button icon={Plus}>Create Your First Post</Button>
-                        </Link>
+            <Card noPadding>
+                <Table
+                    columns={columns}
+                    data={paginatedPosts}
+                    keyExtractor={(post) => post.id}
+                    emptyMessage="No posts found"
+                />
+                {totalPages > 1 && (
+                    <div className="p-4 border-t border-slate-100 flex justify-end">
+                        <Pagination
+                            currentPage={currentPage}
+                            totalPages={totalPages}
+                            onPageChange={setCurrentPage}
+                        />
                     </div>
-                </Card>
-            ) : filteredPosts.length === 0 ? (
-                /* No matching results */
-                <Card>
-                    <div className="flex flex-col items-center justify-center py-16">
-                        <div className="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center mb-4">
-                            <Search className="w-7 h-7 text-slate-400" />
-                        </div>
-                        <p className="text-slate-700 font-medium mb-1">No posts match your filters</p>
-                        <p className="text-sm text-slate-500">
-                            Try adjusting your search query or status filter.
-                        </p>
-                    </div>
-                </Card>
-            ) : (
-                <Card noPadding>
-                    <Table
-                        columns={columns}
-                        data={paginatedPosts}
-                        keyExtractor={(post) => post.id}
-                        emptyMessage="No posts found"
-                    />
-                    {totalPages > 1 && (
-                        <div className="p-4 border-t border-slate-100">
-                            <Pagination
-                                currentPage={currentPage}
-                                totalPages={totalPages}
-                                onPageChange={setCurrentPage}
-                                totalItems={filteredPosts.length}
-                                itemsPerPage={itemsPerPage}
-                            />
-                        </div>
-                    )}
-                </Card>
-            )}
+                )}
+            </Card>
 
-            {/* Delete Confirmation Modal */}
             <ConfirmDeleteModal
                 isOpen={isDeleteOpen}
                 onClose={() => setIsDeleteOpen(false)}
                 onConfirm={handleDelete}
-                itemName={deletingPost?.title}
+                title="Delete Post"
+                message={`Are you sure you want to delete "${deletingPost?.title}"?`}
+                isLoading={deletePostMutation.isPending}
             />
+
+            <Modal
+                isOpen={!!rejectingPost}
+                onClose={() => {
+                    setRejectingPost(null);
+                    setRejectReason("");
+                }}
+                title="Reject Post"
+                footer={
+                    <div className="flex justify-end gap-3">
+                        <Button
+                            variant="ghost"
+                            onClick={() => {
+                                setRejectingPost(null);
+                                setRejectReason("");
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="danger"
+                            onClick={handleReject}
+                            isLoading={rejectPostMutation.isPending}
+                            disabled={!rejectReason.trim()}
+                        >
+                            Reject Post
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-3">
+                    <p className="text-sm text-slate-600">
+                        Provide feedback for rejecting <strong>{rejectingPost?.title}</strong>:
+                    </p>
+                    <textarea
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        rows={3}
+                        placeholder="Reason for rejection..."
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                </div>
+            </Modal>
         </PageWrapper>
     );
 }

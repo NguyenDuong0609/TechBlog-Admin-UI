@@ -1,21 +1,65 @@
-import http, { ApiResponse } from './http';
-import { User } from '@prisma/client';
+import http, { ApiResponse } from "./http";
+import type { FindAllResponse, User, UserRoleName } from "@/types/api";
+
+export interface QueryUsersParams {
+    page?: number;
+    offset?: number;
+    limit?: number;
+    role?: UserRoleName;
+    isActive?: boolean;
+    search?: string;
+}
+
+export interface CreateUserPayload {
+    first_name: string;
+    last_name: string;
+    email: string;
+    username: string;
+    password: string;
+    phone_number?: string;
+}
+
+export interface UpdateUserPayload {
+    first_name?: string;
+    last_name?: string;
+    phone_number?: string;
+    bio?: string;
+    avatar?: string;
+    website?: string;
+    socialLinks?: Record<string, string>;
+}
 
 export const usersApi = {
-    getAll: async (): Promise<ApiResponse<User[]>> => {
-        return http.get('/users');
+    getAll: async (params?: QueryUsersParams): Promise<ApiResponse<FindAllResponse<User>>> => {
+        return http.get("/users", { params: { limit: 100, offset: 0, ...params } });
+    },
+
+    getMe: async (): Promise<ApiResponse<User>> => {
+        return http.get("/users/me");
+    },
+
+    updateMe: async (data: UpdateUserPayload): Promise<ApiResponse<User>> => {
+        return http.patch("/users/me", data);
     },
 
     getById: async (id: string): Promise<ApiResponse<User>> => {
         return http.get(`/users/${id}`);
     },
 
-    create: async (data: any): Promise<ApiResponse<User>> => {
-        return http.post('/users', data);
+    create: async (data: CreateUserPayload): Promise<ApiResponse<User>> => {
+        return http.post("/users", data);
     },
 
-    update: async (id: string, data: any): Promise<ApiResponse<User>> => {
-        return http.put(`/users/${id}`, data);
+    update: async (id: string, data: UpdateUserPayload): Promise<ApiResponse<User>> => {
+        return http.patch(`/users/${id}`, data);
+    },
+
+    updateRole: async (id: string, role: UserRoleName): Promise<ApiResponse<User>> => {
+        return http.patch(`/users/${id}/role`, { role });
+    },
+
+    updateStatus: async (id: string, isActive: boolean): Promise<ApiResponse<User>> => {
+        return http.patch(`/users/${id}/status`, { isActive });
     },
 
     delete: async (id: string): Promise<ApiResponse<void>> => {

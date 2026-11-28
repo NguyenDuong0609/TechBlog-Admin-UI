@@ -5,107 +5,94 @@ import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Card, CardBody, Button, Input, Modal } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
-import { cn } from "@/lib/utils";
-import { Tags, Plus, Search, Edit, Trash2, X, Loader2 } from "lucide-react";
+import { Tags, Plus, Search, Edit, Trash2, Loader2, AlertCircle } from "lucide-react";
+import { slugify } from "@/lib/utils";
 import { useTagList, useCreateTag, useUpdateTag, useDeleteTag } from "@/features/tags/hooks/useTags";
-import { Tag } from "@prisma/client";
+import type { Tag } from "@/types/api";
 
-// Extended interface for UI
-interface TagWithCount extends Tag {
-    postCount: number;
-    // color?: string; // Not in schema, let's generate it or ignore
-}
-
-/**
- * Helper to generate consistent color from string
- */
 function stringToColor(str: string) {
     let hash = 0;
     for (let i = 0; i < str.length; i++) {
         hash = str.charCodeAt(i) + ((hash << 5) - hash);
     }
     const c = (hash & 0x00ffffff).toString(16).toUpperCase();
-    return '#' + '00000'.substring(0, 6 - c.length) + c;
+    return "#" + "00000".substring(0, 6 - c.length) + c;
 }
 
-/**
- * Tags management page
- */
 export default function TagsPage() {
     const [searchQuery, setSearchQuery] = useState("");
 
-    // Queries
-    const { data: tagsData, isLoading, error } = useTagList();
-    const tags = (tagsData as TagWithCount[]) || [];
-
-    // Mutations
+    const { data: tags = [], isLoading, error } = useTagList();
     const createTagMutation = useCreateTag();
     const updateTagMutation = useUpdateTag();
     const deleteTagMutation = useDeleteTag();
 
-    // Modal states
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-    const [editingTag, setEditingTag] = useState<TagWithCount | null>(null);
-    const [deletingTag, setDeletingTag] = useState<TagWithCount | null>(null);
+    const [editingTag, setEditingTag] = useState<Tag | null>(null);
+    const [deletingTag, setDeletingTag] = useState<Tag | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
+    const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
 
-    // Form state - Color removed from direct editing but could be supported if schema updated
-    const [formData, setFormData] = useState({ name: "" });
+    const [formData, setFormData] = useState({ name: "", slug: "" });
 
-    const filteredTags = tags.filter((tag) =>
-        tag.name.toLowerCase().includes(searchQuery.toLowerCase())
+    const filteredTags = tags.filter(
+        (tag) =>
+            tag.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            tag.slug.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
-    // Handlers
     const handleOpenCreate = () => {
         setEditingTag(null);
-        setFormData({ name: "" });
+        setFormError(null);
+        setSlugManuallyEdited(false);
+        setFormData({ name: "", slug: "" });
         setIsFormOpen(true);
     };
 
-    const handleOpenEdit = (tag: TagWithCount) => {
+    const handleOpenEdit = (tag: Tag) => {
         setEditingTag(tag);
-        setFormData({ name: tag.name });
+        setFormError(null);
+        setSlugManuallyEdited(true);
+        setFormData({ name: tag.name, slug: tag.slug });
         setIsFormOpen(true);
     };
 
-    const handleOpenDelete = (tag: TagWithCount) => {
+    const handleOpenDelete = (tag: Tag) => {
         setDeletingTag(tag);
+        setDeleteError(null);
         setIsDeleteOpen(true);
     };
 
     const handleSubmit = async () => {
-        const slug = formData.name.toLowerCase().replace(/\s+/g, "-");
+        setFormError(null);
+        const payload = {
+            name: formData.name.trim(),
+            slug: formData.slug.trim() || undefined,
+        };
 
         try {
             if (editingTag) {
-                // Update logic
-                await updateTagMutation.mutateAsync({
-                    id: editingTag.id,
-                    data: { name: formData.name, slug }
-                });
+                await updateTagMutation.mutateAsync({ id: editingTag.id, data: payload });
             } else {
-                // Create logic
-                await createTagMutation.mutateAsync({
-                    name: formData.name,
-                    slug
-                });
+                await createTagMutation.mutateAsync(payload);
             }
             setIsFormOpen(false);
-        } catch (error) {
-            console.error("Failed to save tag", error);
+        } catch (err: unknown) {
+            setFormError(err instanceof Error ? err.message : "Failed to save tag");
         }
     };
 
     const handleDelete = async () => {
-        if (deletingTag) {
-            try {
-                await deleteTagMutation.mutateAsync(deletingTag.id);
-                setIsDeleteOpen(false);
-                setDeletingTag(null);
-            } catch (error) {
-                console.error("Failed to delete tag", error);
-            }
+        if (!deletingTag) return;
+        setDeleteError(null);
+        try {
+            await deleteTagMutation.mutateAsync(deletingTag.id);
+            setIsDeleteOpen(false);
+            setDeletingTag(null);
+        } catch (err: unknown) {
+            setDeleteError(err instanceof Error ? err.message : "Failed to delete tag");
         }
     };
 
@@ -122,13 +109,8 @@ export default function TagsPage() {
 
     if (error) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
-                <div className="flex flex-col items-center gap-3">
-                    <p className="text-slate-800 font-medium">Failed to load tags</p>
-                    <Button onClick={() => window.location.reload()} variant="outline" size="sm">
-                        Try Again
-                    </Button>
-                </div>
+            <div className="p-6 bg-red-50 text-red-600 rounded-xl border border-red-100">
+                Error loading tags: {(error as Error).message}
             </div>
         );
     }
@@ -137,7 +119,7 @@ export default function TagsPage() {
         <PageWrapper className="space-y-6">
             <PageHeader
                 title="Tags"
-                description="Manage tags for your blog posts"
+                description="Manage post tags and keywords"
                 icon={Tags}
                 breadcrumbs={[
                     { label: "Admin", href: "/admin/dashboard" },
@@ -145,169 +127,149 @@ export default function TagsPage() {
                 ]}
                 actions={
                     <Button icon={Plus} onClick={handleOpenCreate}>
-                        New Tag
+                        Add Tag
                     </Button>
                 }
             />
 
-            {/* Search */}
-            <Card>
-                <div className="max-w-md">
-                    <Input
-                        placeholder="Search tags..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        leftIcon={Search}
-                        fullWidth
-                    />
-                </div>
-            </Card>
-
-            {/* Tags Cloud */}
             <Card>
                 <CardBody>
-                    <div className="flex flex-wrap gap-3">
-                        {filteredTags.map((tag) => (
-                            <div
-                                key={tag.id}
-                                className={cn(
-                                    "group relative inline-flex items-center gap-2",
-                                    "px-4 py-2.5 rounded-xl",
-                                    "bg-white border border-slate-200",
-                                    "shadow-sm hover:shadow-md",
-                                    "transition-all duration-200",
-                                    "hover:-translate-y-0.5"
-                                )}
-                            >
-                                <span
-                                    className="w-3 h-3 rounded-full ring-2 ring-white shadow-sm"
-                                    style={{ backgroundColor: stringToColor(tag.name) }}
-                                />
-                                <span className="font-medium text-slate-700">{tag.name}</span>
-                                <span className="text-sm text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
-                                    {tag.postCount || 0}
-                                </span>
-                                {/* Actions on hover */}
-                                <div
-                                    className={cn(
-                                        "absolute -top-2 -right-2",
-                                        "flex items-center gap-1",
-                                        "opacity-0 group-hover:opacity-100",
-                                        "transition-opacity duration-200"
-                                    )}
-                                >
-                                    <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleOpenEdit(tag);
-                                        }}
-                                        className={cn(
-                                            "p-1 rounded-full",
-                                            "bg-white border border-slate-200 shadow-sm",
-                                            "text-slate-400 hover:text-blue-600",
-                                            "transition-colors duration-200"
-                                        )}
-                                    >
-                                        <Edit size={12} />
-                                    </button>
-                                    <button
-                                        disabled={deleteTagMutation.isPending}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleOpenDelete(tag);
-                                        }}
-                                        className={cn(
-                                            "p-1 rounded-full",
-                                            "bg-white border border-slate-200 shadow-sm",
-                                            "text-slate-400 hover:text-red-600",
-                                            "transition-colors duration-200"
-                                        )}
-                                    >
-                                        <X size={12} />
-                                    </button>
-                                </div>
-                            </div>
-                        ))}
+                    <div className="max-w-md">
+                        <Input
+                            placeholder="Search tags..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            leftIcon={Search}
+                            fullWidth
+                        />
                     </div>
-                    {filteredTags.length === 0 && (
-                        <div className="text-center py-12">
-                            <Tags className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                            <p className="text-slate-500">No tags found</p>
-                        </div>
-                    )}
                 </CardBody>
             </Card>
 
-            {/* Summary */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <Card>
-                    <CardBody className="text-center">
-                        <p className="text-3xl font-bold text-slate-800">{tags.length}</p>
-                        <p className="text-sm text-slate-500">Total Tags</p>
-                    </CardBody>
-                </Card>
-                <Card>
-                    <CardBody className="text-center">
-                        <p className="text-3xl font-bold text-slate-800">
-                            {tags.reduce((acc, tag) => acc + (tag.postCount || 0), 0)}
-                        </p>
-                        <p className="text-sm text-slate-500">Total Uses</p>
-                    </CardBody>
-                </Card>
-                <Card>
-                    <CardBody className="text-center">
-                        <p className="text-3xl font-bold text-slate-800">
-                            {tags.length > 0
-                                ? Math.round(
-                                    tags.reduce((acc, tag) => acc + (tag.postCount || 0), 0) / tags.length
-                                )
-                                : 0}
-                        </p>
-                        <p className="text-sm text-slate-500">Avg Posts/Tag</p>
-                    </CardBody>
-                </Card>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {filteredTags.map((tag) => {
+                    const tagColor = stringToColor(tag.name);
+                    return (
+                        <Card key={tag.id} className="group hover:shadow-md transition-all duration-200">
+                            <CardBody className="p-4">
+                                <div className="flex items-start justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <span
+                                            className="w-4 h-4 rounded-full flex-shrink-0"
+                                            style={{ backgroundColor: tagColor }}
+                                        />
+                                        <div>
+                                            <h3 className="font-semibold text-slate-800">{tag.name}</h3>
+                                            <p className="text-xs text-slate-500">#{tag.slug}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button
+                                            onClick={() => handleOpenEdit(tag)}
+                                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                                        >
+                                            <Edit size={14} />
+                                        </button>
+                                        <button
+                                            onClick={() => handleOpenDelete(tag)}
+                                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50"
+                                        >
+                                            <Trash2 size={14} />
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                                    <span className="text-xs text-slate-500">Usage count</span>
+                                    <span
+                                        className="px-2 py-0.5 text-xs font-medium rounded-full"
+                                        style={{
+                                            backgroundColor: `${tagColor}20`,
+                                            color: tagColor,
+                                        }}
+                                    >
+                                        {tag.usageCount || 0} posts
+                                    </span>
+                                </div>
+                            </CardBody>
+                        </Card>
+                    );
+                })}
             </div>
 
-            {/* Create/Edit Modal */}
+            {filteredTags.length === 0 && (
+                <Card>
+                    <CardBody className="text-center py-12">
+                        <Tags className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                        <p className="text-slate-500">No tags found</p>
+                    </CardBody>
+                </Card>
+            )}
+
             <Modal
                 isOpen={isFormOpen}
                 onClose={() => setIsFormOpen(false)}
-                title={editingTag ? "Edit Tag" : "Create Tag"}
-                size="sm"
+                title={editingTag ? "Edit Tag" : "New Tag"}
                 footer={
                     <div className="flex justify-end gap-3">
-                        <Button variant="outline" onClick={() => setIsFormOpen(false)}>
+                        <Button variant="ghost" onClick={() => setIsFormOpen(false)}>
                             Cancel
                         </Button>
                         <Button
                             onClick={handleSubmit}
-                            disabled={createTagMutation.isPending || updateTagMutation.isPending}
+                            isLoading={createTagMutation.isPending || updateTagMutation.isPending}
+                            disabled={!formData.name.trim()}
                         >
-                            {createTagMutation.isPending || updateTagMutation.isPending ? "Saving..." : (editingTag ? "Save Changes" : "Create")}
+                            {editingTag ? "Save Changes" : "Create Tag"}
                         </Button>
                     </div>
                 }
             >
                 <div className="space-y-4">
+                    {formError && (
+                        <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 text-red-700 text-xs">
+                            <AlertCircle size={15} />
+                            <span>{formError}</span>
+                        </div>
+                    )}
                     <Input
-                        label="Name"
+                        label="Tag Name"
+                        placeholder="e.g., NestJS"
                         value={formData.name}
-                        onChange={(e) =>
-                            setFormData((prev) => ({ ...prev, name: e.target.value }))
-                        }
-                        placeholder="Tag name"
+                        onChange={(e) => {
+                            const name = e.target.value;
+                            setFormData((prev) => ({
+                                ...prev,
+                                name,
+                                slug: slugManuallyEdited ? prev.slug : slugify(name),
+                            }));
+                        }}
+                        fullWidth
+                        required
+                    />
+                    <Input
+                        label="Slug (optional)"
+                        placeholder="nestjs"
+                        value={formData.slug}
+                        onChange={(e) => {
+                            setSlugManuallyEdited(e.target.value.trim().length > 0);
+                            setFormData({ ...formData, slug: e.target.value });
+                        }}
                         fullWidth
                     />
-                    {/* Color picker removed */}
                 </div>
             </Modal>
 
-            {/* Delete Confirmation Modal */}
             <ConfirmDeleteModal
                 isOpen={isDeleteOpen}
                 onClose={() => setIsDeleteOpen(false)}
                 onConfirm={handleDelete}
-                itemName={deletingTag?.name}
+                title="Delete Tag"
+                message={
+                    deleteError
+                        ? deleteError
+                        : `Are you sure you want to delete "${deletingTag?.name}"? (Only unused tags can be deleted)`
+                }
+                isLoading={deleteTagMutation.isPending}
             />
         </PageWrapper>
     );

@@ -1,19 +1,27 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { categoriesApi, CategoryWithCount } from "@/lib/api/categories.api";
-import { Category } from "@prisma/client";
+import {
+    categoriesApi,
+    type CreateCategoryPayload,
+    type UpdateCategoryPayload,
+} from "@/lib/api/categories.api";
+import type { Category } from "@/types/api";
+import { toast } from "@/lib/toast";
+
+const getErrorMessage = (err: unknown, fallback: string) =>
+    err instanceof Error ? err.message : fallback;
 
 export function useCategoryList() {
-    return useQuery({
+    return useQuery<Category[]>({
         queryKey: ["categories"],
         queryFn: async () => {
             const response = await categoriesApi.getAll();
-            return response.data;
+            return response.data?.items || [];
         },
     });
 }
 
 export function useCategoryDetail(id: string) {
-    return useQuery({
+    return useQuery<Category>({
         queryKey: ["categories", id],
         queryFn: async () => {
             const response = await categoriesApi.getById(id);
@@ -26,27 +34,34 @@ export function useCategoryDetail(id: string) {
 export function useCreateCategory() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async (data: any) => {
+        mutationFn: async (data: CreateCategoryPayload) => {
             const response = await categoriesApi.create(data);
             return response.data;
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["categories"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            toast.success("Category created");
         },
+        onError: (err) => toast.error(getErrorMessage(err, "Failed to create category")),
     });
 }
 
 export function useUpdateCategory() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({ id, data }: { id: string; data: any }) => {
+        mutationFn: async ({ id, data }: { id: string; data: UpdateCategoryPayload }) => {
             const response = await categoriesApi.update(id, data);
             return response.data;
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ["categories"] });
-            queryClient.invalidateQueries({ queryKey: ["categories", data.id] });
+            if (data?.id) {
+                queryClient.invalidateQueries({ queryKey: ["categories", data.id] });
+            }
+            toast.success("Category updated");
         },
+        onError: (err) => toast.error(getErrorMessage(err, "Failed to update category")),
     });
 }
 
@@ -58,6 +73,9 @@ export function useDeleteCategory() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["categories"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            toast.success("Category deleted");
         },
+        onError: (err) => toast.error(getErrorMessage(err, "Failed to delete category")),
     });
 }

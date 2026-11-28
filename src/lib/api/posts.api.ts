@@ -1,29 +1,88 @@
-import http, { ApiResponse } from './http';
-import { Post } from '@prisma/client';
+import http, { ApiResponse } from "./http";
+import type { FindAllResponse, Post, PostLevel, PostStatus } from "@/types/api";
 
-// We might fetch Post with Payload (e.g. including category). 
-// For now use Post type from Prisma, or define specific DTOs.
-// Frontend Mock data used explicit interfaces.
-// Let's use Prisma types if available, or fetch types.
+export interface QueryPostsParams {
+    status?: PostStatus;
+    categoryId?: string;
+    tag?: string;
+    level?: PostLevel;
+    authorId?: string;
+    search?: string;
+    sort?: "newest" | "oldest" | "popular" | "trending";
+    offset?: number;
+    limit?: number;
+}
+
+export interface CreatePostPayload {
+    title: string;
+    slug?: string;
+    content: Record<string, unknown> | string;
+    excerpt?: string;
+    coverImage?: string;
+    categoryId?: string;
+    tagIds?: string[];
+    tagNames?: string[];
+    level?: PostLevel;
+    metaTitle?: string;
+    metaDescription?: string;
+}
+
+export type UpdatePostPayload = Partial<CreatePostPayload>;
 
 export const postsApi = {
-    getAll: async (): Promise<ApiResponse<Post[]>> => {
-        return http.get('/posts');
+    getAllAdmin: async (params?: QueryPostsParams): Promise<ApiResponse<FindAllResponse<Post>>> => {
+        return http.get("/posts/admin", { params: { limit: 100, offset: 0, ...params } });
+    },
+
+    getMyPosts: async (params?: QueryPostsParams): Promise<ApiResponse<FindAllResponse<Post>>> => {
+        return http.get("/posts/my", { params: { limit: 100, offset: 0, ...params } });
+    },
+
+    getPublic: async (params?: QueryPostsParams): Promise<ApiResponse<FindAllResponse<Post>>> => {
+        return http.get("/posts", { params: { limit: 100, offset: 0, ...params } });
     },
 
     getById: async (id: string): Promise<ApiResponse<Post>> => {
         return http.get(`/posts/${id}`);
     },
 
-    create: async (data: any): Promise<ApiResponse<Post>> => {
-        return http.post('/posts', data);
+    getMyPostById: async (id: string): Promise<ApiResponse<Post>> => {
+        return http.get(`/posts/my/${id}`);
     },
 
-    update: async (id: string, data: any): Promise<ApiResponse<Post>> => {
-        return http.put(`/posts/${id}`, data);
+    create: async (data: CreatePostPayload): Promise<ApiResponse<Post>> => {
+        return http.post("/posts", data);
+    },
+
+    update: async (id: string, data: UpdatePostPayload): Promise<ApiResponse<Post>> => {
+        return http.patch(`/posts/${id}`, data);
     },
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
         return http.delete(`/posts/${id}`);
+    },
+
+    restore: async (id: string): Promise<ApiResponse<Post>> => {
+        return http.post(`/posts/${id}/restore`);
+    },
+
+    submit: async (id: string): Promise<ApiResponse<Post>> => {
+        return http.post(`/posts/${id}/submit`);
+    },
+
+    publish: async (id: string): Promise<ApiResponse<Post>> => {
+        return http.post(`/posts/${id}/publish`);
+    },
+
+    archive: async (id: string): Promise<ApiResponse<Post>> => {
+        return http.post(`/posts/${id}/archive`);
+    },
+
+    approve: async (id: string): Promise<ApiResponse<Post>> => {
+        return http.post(`/posts/${id}/approve`);
+    },
+
+    reject: async (id: string, reason: string): Promise<ApiResponse<Post>> => {
+        return http.post(`/posts/${id}/reject`, { reason });
     },
 };

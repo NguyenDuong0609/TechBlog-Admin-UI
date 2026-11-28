@@ -3,23 +3,28 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Card, CardBody, CardHeader, CardFooter, Button, Input } from "@/components/ui";
-import { Mail, ArrowLeft } from "lucide-react";
+import { Mail, ArrowLeft, AlertCircle } from "lucide-react";
+import { authApi } from "@/lib/api/auth.api";
 
 export default function ResetPasswordPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [isSent, setIsSent] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     const [email, setEmail] = useState("");
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
+        setError(null);
 
-        // Mock API delay
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-
-        console.log("Reset password for:", email);
-        setIsLoading(false);
-        setIsSent(true);
+        try {
+            await authApi.requestPasswordReset(email);
+            setIsSent(true);
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to send reset link");
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -38,19 +43,24 @@ export default function ResetPasswordPage() {
                         <div className="space-y-2">
                             <h3 className="text-lg font-bold text-slate-900 tracking-tight">Security link sent</h3>
                             <p className="text-xs text-slate-500 leading-relaxed max-w-[280px] mx-auto font-medium">
-                                A secure reset link has been routed to: <br />
+                                If an account exists, a secure reset link has been sent to: <br />
                                 <span className="text-slate-900 font-bold mt-1 block px-2 py-1 bg-slate-100 rounded inline-block">{email}</span>
                             </p>
-                            <p className="text-[10px] text-slate-400 italic">Please check your inbox within 60 minutes.</p>
                         </div>
                     </div>
                 ) : (
                     <form onSubmit={handleSubmit} className="space-y-5">
+                        {error && (
+                            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                                <AlertCircle size={16} className="shrink-0" />
+                                <span>{error}</span>
+                            </div>
+                        )}
                         <Input
                             label="Email address"
                             name="email"
                             type="email"
-                            placeholder="developer@node.domain"
+                            placeholder="developer@example.com"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             leftIcon={Mail}

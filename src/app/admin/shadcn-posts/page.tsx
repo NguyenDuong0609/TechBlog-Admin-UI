@@ -53,21 +53,21 @@ export default function ShadcnPostsPage() {
             ),
         },
         {
-            accessorKey: "published",
+            accessorKey: "status",
             header: "Status",
             cell: ({ row }) => {
-                const published = row.getValue("published");
+                const status = row.getValue("status") as string;
                 return (
-                    <Badge variant={published ? "default" : "secondary"}>
-                        {published ? "Published" : "Draft"}
+                    <Badge variant={status === "PUBLISHED" ? "default" : "secondary"}>
+                        {status}
                     </Badge>
                 );
             },
         },
         {
-            accessorKey: "createdAt",
+            accessorKey: "created_at",
             header: "Created At",
-            cell: ({ row }) => formatDate(row.getValue("createdAt")),
+            cell: ({ row }) => formatDate(row.getValue("created_at")),
         },
         {
             id: "actions",

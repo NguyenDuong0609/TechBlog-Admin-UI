@@ -1,272 +1,245 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
-import { Card, CardBody, Button, Input, Select, Toggle } from "@/components/ui";
-import { cn } from "@/lib/utils";
-import { Settings, Save, Globe, Palette, Bell, Database, Shield } from "lucide-react";
+import { Card, CardBody, Button, Input, Badge, Modal, Toggle } from "@/components/ui";
+import { Settings, Save, Plus, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { settingsApi } from "@/lib/api/settings.api";
+import { toast } from "@/lib/toast";
+import type { SettingItem } from "@/types/api";
 
-/**
- * Settings section component
- */
-function SettingsSection({
-    icon: Icon,
-    title,
-    description,
-    children,
-}: {
-    icon: React.ElementType;
-    title: string;
-    description: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <Card>
-            <CardBody>
-                <div className="flex items-start gap-4 mb-6">
-                    <div className="p-2.5 rounded-xl bg-slate-100">
-                        <Icon className="w-5 h-5 text-slate-600" />
-                    </div>
-                    <div>
-                        <h3 className="text-lg font-semibold text-slate-800">{title}</h3>
-                        <p className="text-sm text-slate-500">{description}</p>
-                    </div>
-                </div>
-                {children}
-            </CardBody>
-        </Card>
-    );
-}
-
-/**
- * Settings page
- * Application and user preferences
- */
 export default function SettingsPage() {
-    const [settings, setSettings] = useState({
-        siteName: "My Tech Blog",
-        siteDescription: "A blog about technology, programming, and design",
-        language: "en",
-        timezone: "UTC",
-        theme: "light",
-        emailNotifications: true,
-        pushNotifications: false,
-        weeklyDigest: true,
-        autoSave: true,
-        twoFactorAuth: false,
-        sessionTimeout: "30",
+    const queryClient = useQueryClient();
+    const { data: settings = [], isLoading, error } = useQuery<SettingItem[]>({
+        queryKey: ["settings"],
+        queryFn: async () => (await settingsApi.getAll()).data || [],
     });
 
-    const handleChange = (key: string, value: string | boolean) => {
-        setSettings((prev) => ({ ...prev, [key]: value }));
+    const [editingMap, setEditingMap] = useState<Record<string, string>>({});
+    const [savingKey, setSavingKey] = useState<string | null>(null);
+    const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+    const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [newSetting, setNewSetting] = useState({
+        key: "",
+        value: "",
+        description: "",
+        isPublic: true,
+    });
+
+    useEffect(() => {
+        const next: Record<string, string> = {};
+        settings.forEach((s) => {
+            next[s.key] = typeof s.value === "string" ? s.value : JSON.stringify(s.value);
+        });
+        setEditingMap(next);
+    }, [settings]);
+
+    const parseValue = (raw: string): unknown => {
+        try {
+            return JSON.parse(raw);
+        } catch {
+            return raw;
+        }
     };
 
-    const handleSave = () => {
-        console.log("Saving settings:", settings);
+    const handleSaveSetting = async (item: SettingItem) => {
+        setSavingKey(item.key);
+        setFeedback(null);
+        try {
+            await settingsApi.upsert(item.key, {
+                value: parseValue(editingMap[item.key] ?? ""),
+                description: item.description,
+                isPublic: item.isPublic,
+            });
+            await queryClient.invalidateQueries({ queryKey: ["settings"] });
+            setFeedback({ type: "success", text: `Saved setting "${item.key}"` });
+            toast.success(`Saved setting "${item.key}"`);
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : "Failed to save setting";
+            setFeedback({
+                type: "error",
+                text: msg,
+            });
+            toast.error(msg);
+        } finally {
+            setSavingKey(null);
+        }
     };
+
+    const handleCreateSetting = async () => {
+        if (!newSetting.key.trim()) return;
+        setSavingKey(newSetting.key);
+        setFeedback(null);
+        try {
+            await settingsApi.upsert(newSetting.key.trim(), {
+                value: parseValue(newSetting.value),
+                description: newSetting.description.trim() || undefined,
+                isPublic: newSetting.isPublic,
+            });
+            await queryClient.invalidateQueries({ queryKey: ["settings"] });
+            setIsCreateOpen(false);
+            setNewSetting({ key: "", value: "", description: "", isPublic: true });
+            setFeedback({ type: "success", text: "Setting created/updated." });
+            toast.success("Setting saved");
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : "Failed to create setting";
+            setFeedback({
+                type: "error",
+                text: msg,
+            });
+            toast.error(msg);
+        } finally {
+            setSavingKey(null);
+        }
+    };
+
+    if (isLoading) {
+        return (
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+                <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="p-6 bg-red-50 text-red-600 rounded-xl border border-red-100">
+                Error loading settings: {(error as Error).message}
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">
             <PageHeader
                 title="Settings"
-                description="Configure your application preferences"
+                description="Manage application settings stored in the backend"
                 icon={Settings}
                 breadcrumbs={[
                     { label: "Admin", href: "/admin/dashboard" },
                     { label: "Settings" },
                 ]}
                 actions={
-                    <Button icon={Save} onClick={handleSave}>
-                        Save Changes
+                    <Button icon={Plus} onClick={() => setIsCreateOpen(true)}>
+                        Add Setting
                     </Button>
                 }
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* General Settings */}
-                <SettingsSection
-                    icon={Globe}
-                    title="General"
-                    description="Basic site configuration"
+            {feedback && (
+                <div
+                    className={`flex items-center gap-2 p-3 rounded-xl text-xs font-medium border ${
+                        feedback.type === "success"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-red-50 text-red-700 border-red-200"
+                    }`}
                 >
-                    <div className="space-y-4">
-                        <Input
-                            label="Site Name"
-                            value={settings.siteName}
-                            onChange={(e) => handleChange("siteName", e.target.value)}
-                            fullWidth
-                        />
-                        <div className="space-y-1.5">
-                            <label className="text-sm font-medium text-slate-700">
-                                Site Description
-                            </label>
-                            <textarea
-                                value={settings.siteDescription}
-                                onChange={(e) => handleChange("siteDescription", e.target.value)}
-                                rows={3}
-                                className={cn(
-                                    "w-full px-4 py-2.5 rounded-lg",
-                                    "bg-white border border-slate-200",
-                                    "text-slate-900 placeholder:text-slate-400",
-                                    "transition-all duration-200",
-                                    "focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    {feedback.type === "success" ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+                    <span>{feedback.text}</span>
+                </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4">
+                {settings.map((item) => (
+                    <Card key={item.key}>
+                        <CardBody className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex items-center gap-2">
+                                    <span className="font-mono text-sm font-bold text-slate-800">
+                                        {item.key}
+                                    </span>
+                                    <Badge variant={item.isPublic ? "success" : "default"} size="sm">
+                                        {item.isPublic ? "Public" : "Admin Only"}
+                                    </Badge>
+                                </div>
+                                {item.description && (
+                                    <p className="text-xs text-slate-500">{item.description}</p>
                                 )}
-                            />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <Select
-                                label="Language"
-                                options={[
-                                    { value: "en", label: "English" },
-                                    { value: "vi", label: "Vietnamese" },
-                                    { value: "ja", label: "Japanese" },
-                                ]}
-                                value={settings.language}
-                                onChange={(value) => handleChange("language", value)}
-                                fullWidth
-                            />
-                            <Select
-                                label="Timezone"
-                                options={[
-                                    { value: "UTC", label: "UTC" },
-                                    { value: "Asia/Ho_Chi_Minh", label: "Asia/Ho Chi Minh" },
-                                    { value: "America/New_York", label: "America/New York" },
-                                ]}
-                                value={settings.timezone}
-                                onChange={(value) => handleChange("timezone", value)}
-                                fullWidth
-                            />
-                        </div>
-                    </div>
-                </SettingsSection>
-
-                {/* Appearance Settings */}
-                <SettingsSection
-                    icon={Palette}
-                    title="Appearance"
-                    description="Customize the look and feel"
-                >
-                    <div className="space-y-4">
-                        <div>
-                            <label className="text-sm font-medium text-slate-700 mb-3 block">
-                                Theme
-                            </label>
-                            <div className="grid grid-cols-3 gap-3">
-                                {[
-                                    { value: "light", label: "Light", color: "bg-white" },
-                                    { value: "dark", label: "Dark", color: "bg-slate-800" },
-                                    { value: "system", label: "System", color: "bg-gradient-to-r from-white to-slate-800" },
-                                ].map((theme) => (
-                                    <button
-                                        key={theme.value}
-                                        type="button"
-                                        onClick={() => handleChange("theme", theme.value)}
-                                        className={cn(
-                                            "p-4 rounded-xl border-2 transition-all duration-200",
-                                            settings.theme === theme.value
-                                                ? "border-blue-500 ring-2 ring-blue-500/20"
-                                                : "border-slate-200 hover:border-slate-300"
-                                        )}
-                                    >
-                                        <div
-                                            className={cn(
-                                                "w-full h-8 rounded-lg mb-2",
-                                                theme.color,
-                                                "border border-slate-200"
-                                            )}
-                                        />
-                                        <p className="text-sm font-medium text-slate-700">
-                                            {theme.label}
-                                        </p>
-                                    </button>
-                                ))}
                             </div>
-                        </div>
-                    </div>
-                </SettingsSection>
-
-                {/* Notification Settings */}
-                <SettingsSection
-                    icon={Bell}
-                    title="Notifications"
-                    description="Manage how you receive updates"
-                >
-                    <div className="divide-y divide-slate-100">
-                        <Toggle
-                            checked={settings.emailNotifications}
-                            onChange={(checked) => handleChange("emailNotifications", checked)}
-                            label="Email Notifications"
-                            description="Receive updates via email"
-                        />
-                        <Toggle
-                            checked={settings.pushNotifications}
-                            onChange={(checked) => handleChange("pushNotifications", checked)}
-                            label="Push Notifications"
-                            description="Receive browser push notifications"
-                        />
-                        <Toggle
-                            checked={settings.weeklyDigest}
-                            onChange={(checked) => handleChange("weeklyDigest", checked)}
-                            label="Weekly Digest"
-                            description="Get a summary of activity each week"
-                        />
-                    </div>
-                </SettingsSection>
-
-                {/* Security Settings */}
-                <SettingsSection
-                    icon={Shield}
-                    title="Security"
-                    description="Protect your account"
-                >
-                    <div className="divide-y divide-slate-100">
-                        <Toggle
-                            checked={settings.twoFactorAuth}
-                            onChange={(checked) => handleChange("twoFactorAuth", checked)}
-                            label="Two-Factor Authentication"
-                            description="Require 2FA for login"
-                        />
-                        <Toggle
-                            checked={settings.autoSave}
-                            onChange={(checked) => handleChange("autoSave", checked)}
-                            label="Auto-save Drafts"
-                            description="Automatically save posts while editing"
-                        />
-                        <div className="py-3">
-                            <Select
-                                label="Session Timeout"
-                                options={[
-                                    { value: "15", label: "15 minutes" },
-                                    { value: "30", label: "30 minutes" },
-                                    { value: "60", label: "1 hour" },
-                                    { value: "120", label: "2 hours" },
-                                ]}
-                                value={settings.sessionTimeout}
-                                onChange={(value) => handleChange("sessionTimeout", value)}
-                                fullWidth
-                            />
-                        </div>
-                    </div>
-                </SettingsSection>
+                            <div className="flex items-center gap-3 md:w-1/2">
+                                <Input
+                                    value={editingMap[item.key] ?? ""}
+                                    onChange={(e) =>
+                                        setEditingMap((prev) => ({
+                                            ...prev,
+                                            [item.key]: e.target.value,
+                                        }))
+                                    }
+                                    fullWidth
+                                />
+                                <Button
+                                    icon={Save}
+                                    isLoading={savingKey === item.key}
+                                    onClick={() => handleSaveSetting(item)}
+                                >
+                                    Save
+                                </Button>
+                            </div>
+                        </CardBody>
+                    </Card>
+                ))}
+                {settings.length === 0 && (
+                    <Card>
+                        <CardBody className="text-center py-12 text-slate-400">
+                            No settings found. Click "Add Setting" to create one.
+                        </CardBody>
+                    </Card>
+                )}
             </div>
 
-            {/* Danger Zone */}
-            <Card className="border-red-200">
-                <CardBody>
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <h3 className="text-lg font-semibold text-red-600">Danger Zone</h3>
-                            <p className="text-sm text-slate-500">
-                                Irreversible and destructive actions
-                            </p>
-                        </div>
-                        <div className="flex gap-3">
-                            <Button variant="outline">Export Data</Button>
-                            <Button variant="danger">Delete Account</Button>
-                        </div>
+            <Modal
+                isOpen={isCreateOpen}
+                onClose={() => setIsCreateOpen(false)}
+                title="Add / Update Setting"
+                footer={
+                    <div className="flex justify-end gap-3">
+                        <Button variant="ghost" onClick={() => setIsCreateOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            onClick={handleCreateSetting}
+                            isLoading={savingKey === newSetting.key}
+                            disabled={!newSetting.key.trim()}
+                        >
+                            Save Setting
+                        </Button>
                     </div>
-                </CardBody>
-            </Card>
+                }
+            >
+                <div className="space-y-4">
+                    <Input
+                        label="Key"
+                        placeholder="e.g., site_name"
+                        value={newSetting.key}
+                        onChange={(e) => setNewSetting({ ...newSetting, key: e.target.value })}
+                        fullWidth
+                        required
+                    />
+                    <Input
+                        label="Value (string or JSON)"
+                        placeholder="My Tech Blog"
+                        value={newSetting.value}
+                        onChange={(e) => setNewSetting({ ...newSetting, value: e.target.value })}
+                        fullWidth
+                        required
+                    />
+                    <Input
+                        label="Description"
+                        placeholder="Optional description"
+                        value={newSetting.description}
+                        onChange={(e) => setNewSetting({ ...newSetting, description: e.target.value })}
+                        fullWidth
+                    />
+                    <Toggle
+                        label="Publicly accessible"
+                        description="Allow guests to read this setting"
+                        checked={newSetting.isPublic}
+                        onChange={(checked) => setNewSetting({ ...newSetting, isPublic: checked })}
+                    />
+                </div>
+            </Modal>
         </div>
     );
 }

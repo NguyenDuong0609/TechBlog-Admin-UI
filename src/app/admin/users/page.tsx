@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import {
     Card,
+    CardBody,
     Button,
     Input,
     Badge,
@@ -16,218 +17,238 @@ import {
     type TableColumn,
 } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
-// import { mockUsers } from "@/features/users/mock";
-// import { User, UserRole, UserStatus } from "@/features/users/types";
 import { formatDate } from "@/lib/utils";
-import { Users, Plus, Search, Filter, Edit, Mail, Trash2, Loader2, Shield, FileText } from "lucide-react";
-import { useUserList, useCreateUser, useUpdateUser, useDeleteUser } from "@/features/users/hooks/useUsers";
-import { User } from "@prisma/client";
-import { CardBody } from "@/components/ui/Card";
+import { Users, Plus, Search, Edit, Trash2, Loader2, Lock, Unlock, AlertCircle } from "lucide-react";
+import {
+    usePaginatedUserList,
+    useCreateUser,
+    useUpdateUser,
+    useUpdateUserRole,
+    useUpdateUserStatus,
+    useDeleteUser,
+} from "@/features/users/hooks/useUsers";
+import { getUserFullName, getUserRoleName, type User, type UserRoleName } from "@/types/api";
 
-// Extended interface for UI
-interface UserWithCount extends User {
-    postCount?: number;
-    // status and role are strings in Prisma, but we can type them strictly if we want
-}
-
-/**
- * Role filter options
- */
 const roleOptions = [
     { value: "all", label: "All Roles" },
-    { value: "ADMIN", label: "Admin" },
-    { value: "USER", label: "User" },
+    { value: "Admin", label: "Admin" },
+    { value: "Author", label: "Author" },
+    { value: "TeamLeader", label: "Team Leader" },
+    { value: "User", label: "User" },
 ];
 
-/**
- * Status filter options (Prisma only has Strings usually, unless Enums used)
- * Assuming simplified for now or matching Prisma Enums if defined.
- * If Prisma User model has specific Enums, we should use them.
- * For now, I'll use simple strings matching what might be in DB or default.
- */
+const editableRoleOptions = roleOptions.filter((r) => r.value !== "all");
+
 const statusOptions = [
     { value: "all", label: "All Status" },
     { value: "active", label: "Active" },
-    { value: "inactive", label: "Inactive" },
+    { value: "inactive", label: "Locked" },
 ];
 
-/**
- * Users management page
- */
 export default function UsersPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [roleFilter, setRoleFilter] = useState("all");
     const [statusFilter, setStatusFilter] = useState("all");
     const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 5;
+    const itemsPerPage = 10;
 
-    // Queries
-    const { data: usersData, isLoading, error } = useUserList();
-    const users = (usersData as UserWithCount[]) || [];
-
-    // Mutations
+    const { data: userPage, isLoading, error } = usePaginatedUserList({
+        limit: itemsPerPage,
+        offset: (currentPage - 1) * itemsPerPage,
+        search: searchQuery.trim() || undefined,
+        role: roleFilter !== "all" ? (roleFilter as UserRoleName) : undefined,
+        isActive: statusFilter === "all" ? undefined : statusFilter === "active",
+    });
+    const paginatedUsers = userPage?.items || [];
+    const totalCount = userPage?.count || 0;
+    const totalPages = Math.max(1, Math.ceil(totalCount / itemsPerPage));
     const createUserMutation = useCreateUser();
     const updateUserMutation = useUpdateUser();
+    const updateUserRoleMutation = useUpdateUserRole();
+    const updateUserStatusMutation = useUpdateUserStatus();
     const deleteUserMutation = useDeleteUser();
 
-    // Modal states
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-    const [editingUser, setEditingUser] = useState<UserWithCount | null>(null);
-    const [deletingUser, setDeletingUser] = useState<UserWithCount | null>(null);
+    const [editingUser, setEditingUser] = useState<User | null>(null);
+    const [deletingUser, setDeletingUser] = useState<User | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
 
-    // Form state
     const [formData, setFormData] = useState({
-        name: "",
+        first_name: "",
+        last_name: "",
+        username: "",
         email: "",
-        role: "USER", // Default
-        // status: "active", // Not in schema explicitly? Or is it? 
-        // Checking schema: id, email, name, role (String @default("user")), createdAt, updatedAt. 
-        // No status in Schema provided in summary. I will omit status for now or treat as mock.
+        password: "",
+        role: "User" as UserRoleName,
     });
 
-    // Handlers
     const handleOpenCreate = () => {
         setEditingUser(null);
+        setFormError(null);
         setFormData({
-            name: "",
+            first_name: "",
+            last_name: "",
+            username: "",
             email: "",
-            role: "USER",
+            password: "",
+            role: "User",
         });
         setIsFormOpen(true);
     };
 
-    const handleOpenEdit = (user: UserWithCount) => {
+    const handleOpenEdit = (user: User) => {
         setEditingUser(user);
+        setFormError(null);
         setFormData({
-            name: user.name || "", // name is nullable in some prisma setups, handle safely
+            first_name: user.first_name || "",
+            last_name: user.last_name || "",
+            username: user.username || "",
             email: user.email,
-            role: user.role,
+            password: "",
+            role: getUserRoleName(user.role) as UserRoleName,
         });
         setIsFormOpen(true);
     };
 
-    const handleOpenDelete = (user: UserWithCount) => {
+    const handleOpenDelete = (user: User) => {
         setDeletingUser(user);
         setIsDeleteOpen(true);
     };
 
     const handleSubmit = async () => {
+        setFormError(null);
         try {
             if (editingUser) {
-                // Update logic
                 await updateUserMutation.mutateAsync({
                     id: editingUser.id,
-                    data: formData // Valid because partial update
+                    data: {
+                        first_name: formData.first_name,
+                        last_name: formData.last_name,
+                    },
                 });
+                const currentRole = getUserRoleName(editingUser.role);
+                if (formData.role !== currentRole) {
+                    await updateUserRoleMutation.mutateAsync({
+                        id: editingUser.id,
+                        role: formData.role,
+                    });
+                }
             } else {
-                // Create logic
-                await createUserMutation.mutateAsync(formData);
+                const created = await createUserMutation.mutateAsync({
+                    first_name: formData.first_name,
+                    last_name: formData.last_name,
+                    username: formData.username,
+                    email: formData.email,
+                    password: formData.password,
+                });
+                if (created?.id && formData.role !== "User") {
+                    await updateUserRoleMutation.mutateAsync({
+                        id: created.id,
+                        role: formData.role,
+                    });
+                }
             }
             setIsFormOpen(false);
-        } catch (error) {
-            console.error("Failed to save user", error);
+        } catch (err: unknown) {
+            setFormError(err instanceof Error ? err.message : "Failed to save user");
+        }
+    };
+
+    const handleToggleStatus = async (user: User) => {
+        try {
+            await updateUserStatusMutation.mutateAsync({
+                id: user.id,
+                isActive: !user.isActive,
+            });
+        } catch (err) {
+            console.error("Failed to toggle user status", err);
         }
     };
 
     const handleDelete = async () => {
-        if (deletingUser) {
-            try {
-                await deleteUserMutation.mutateAsync(deletingUser.id);
-                setIsDeleteOpen(false);
-                setDeletingUser(null);
-            } catch (error) {
-                console.error("Failed to delete user", error);
-            }
+        if (!deletingUser) return;
+        try {
+            await deleteUserMutation.mutateAsync(deletingUser.id);
+            setIsDeleteOpen(false);
+            setDeletingUser(null);
+        } catch (err) {
+            console.error("Failed to delete user", err);
         }
     };
 
-    // Filter users
-    const filteredUsers = users.filter((user) => {
-        const matchesSearch =
-            (user.name?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
-            user.email.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesRole = roleFilter === "all" || user.role === roleFilter;
-        // Status filter ignored as status is not in schema
-        return matchesSearch && matchesRole;
-    });
-
-    // Paginate
-    const totalPages = Math.ceil(filteredUsers.length / itemsPerPage);
-    const paginatedUsers = filteredUsers.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
-    );
-
-    const columns: TableColumn<UserWithCount>[] = [
+    const columns: TableColumn<User>[] = [
         {
-            key: "name",
+            key: "first_name",
             header: "User",
-            render: (_, user) => (
-                <div className="flex items-center gap-3">
-                    <Avatar name={user.name || "User"} size="md" />
-                    <div>
-                        <p className="font-medium text-slate-800">{user.name || "Unnamed"}</p>
-                        <p className="text-sm text-slate-500">{user.email}</p>
+            render: (_, user) => {
+                const fullName = getUserFullName(user);
+                return (
+                    <div className="flex items-center gap-3">
+                        <Avatar name={fullName} src={user.avatar} size="md" />
+                        <div>
+                            <p className="font-medium text-slate-800">{fullName}</p>
+                            <p className="text-xs text-slate-500">
+                                {user.email} {user.username ? `• @${user.username}` : ""}
+                            </p>
+                        </div>
                     </div>
-                </div>
-            ),
+                );
+            },
         },
         {
             key: "role",
             header: "Role",
-            render: (value) => {
-                const roleVariant: Record<string, "danger" | "primary" | "default"> = {
-                    ADMIN: "danger",
-                    EDITOR: "primary",
-                    USER: "default",
-                };
-                const roleLabels: Record<string, string> = {
-                    ADMIN: "Administrator",
-                    EDITOR: "Editor",
-                    USER: "Regular User",
-                };
-                return (
-                    <Badge
-                        variant={roleVariant[value as string] || "default"}
-                        size="sm"
-                        className="px-2.5 py-1"
-                    >
-                        {roleLabels[value as string] || String(value)}
-                    </Badge>
-                );
+            render: (_, user) => {
+                const roleName = getUserRoleName(user.role);
+                const variant =
+                    roleName === "Admin" ? "danger" : roleName === "Author" ? "info" : "default";
+                return <Badge variant={variant}>{roleName}</Badge>;
             },
         },
-        // Status column removed
         {
-            key: "postCount",
-            header: "Posts",
-            align: "center",
+            key: "isActive",
+            header: "Status",
             render: (value) => (
-                <div className="flex items-center justify-center gap-1.5">
-                    <FileText size={14} className="text-slate-400" />
-                    <span className="font-semibold text-slate-700">{String(value || 0)}</span>
-                </div>
+                <Badge variant={value ? "success" : "danger"} dot>
+                    {value ? "Active" : "Locked"}
+                </Badge>
             ),
         },
-        // Last Login removed (not in schema)
+        {
+            key: "created_at",
+            header: "Joined",
+            render: (value) => (
+                <span className="text-sm text-slate-500">
+                    {value ? formatDate(value as string) : "—"}
+                </span>
+            ),
+        },
         {
             key: "actions",
             header: "",
-            width: "140px",
+            width: "150px",
             render: (_, user) => (
                 <div className="flex items-center justify-end gap-1">
-                    <Button variant="ghost" size="sm" icon={Edit} onClick={() => handleOpenEdit(user)}>
-                        Edit
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        title={user.isActive ? "Lock account" : "Unlock account"}
+                        onClick={() => handleToggleStatus(user)}
+                    >
+                        {user.isActive ? <Lock size={15} /> : <Unlock size={15} />}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(user)}>
+                        <Edit size={16} />
                     </Button>
                     <Button
                         variant="ghost"
                         size="sm"
-                        icon={Trash2}
-                        className="text-red-500 hover:text-red-600 hover:bg-red-50"
                         onClick={() => handleOpenDelete(user)}
-                        disabled={deleteUserMutation.isPending}
-                    />
+                        className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                    >
+                        <Trash2 size={16} />
+                    </Button>
                 </div>
             ),
         },
@@ -246,13 +267,8 @@ export default function UsersPage() {
 
     if (error) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
-                <div className="flex flex-col items-center gap-3">
-                    <p className="text-slate-800 font-medium">Failed to load users</p>
-                    <Button onClick={() => window.location.reload()} variant="outline" size="sm">
-                        Try Again
-                    </Button>
-                </div>
+            <div className="p-6 bg-red-50 text-red-600 rounded-xl border border-red-100">
+                Error loading users: {(error as Error).message}
             </div>
         );
     }
@@ -261,186 +277,172 @@ export default function UsersPage() {
         <PageWrapper className="space-y-6">
             <PageHeader
                 title="Users"
-                description="Manage user accounts and permissions"
+                description="Manage user accounts, roles, and access status"
                 icon={Users}
                 breadcrumbs={[
                     { label: "Admin", href: "/admin/dashboard" },
                     { label: "Users" },
                 ]}
                 actions={
-                    <Button icon={Plus} onClick={handleOpenCreate}>New User</Button>
+                    <Button icon={Plus} onClick={handleOpenCreate}>
+                        Add User
+                    </Button>
                 }
             />
 
-            {/* Summary Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 lg:gap-6">
-                <Card className="relative overflow-hidden">
-                    <CardBody className="flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-blue-50 text-blue-600">
-                            <Users size={24} />
-                        </div>
-                        <div>
-                            <p className="text-sm font-medium text-slate-500">Total Users</p>
-                            <p className="text-2xl font-bold text-slate-800">{users.length}</p>
-                        </div>
-                    </CardBody>
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-blue-500" />
-                </Card>
-                <Card className="relative overflow-hidden">
-                    <CardBody className="flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-purple-50 text-purple-600">
-                            <Mail size={24} />
-                        </div>
-                        <div>
-                            <p className="text-sm font-medium text-slate-500">Active Emails</p>
-                            <p className="text-2xl font-bold text-slate-800">
-                                {users.filter(u => u.email).length}
-                            </p>
-                        </div>
-                    </CardBody>
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-purple-500" />
-                </Card>
-                <Card className="relative overflow-hidden">
-                    <CardBody className="flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-amber-50 text-amber-600">
-                            <Badge variant="warning" size="sm" className="absolute top-2 right-2">New</Badge>
-                            <Shield size={24} />
-                        </div>
-                        <div>
-                            <p className="text-sm font-medium text-slate-500">Admins</p>
-                            <p className="text-2xl font-bold text-slate-800">
-                                {users.filter(u => u.role === "ADMIN").length}
-                            </p>
-                        </div>
-                    </CardBody>
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-amber-500" />
-                </Card>
-            </div>
-
-            {/* Filters */}
             <Card>
-                <div className="flex flex-col sm:flex-row gap-4">
-                    <div className="flex-1">
-                        <Input
-                            placeholder="Search users by name or email..."
-                            value={searchQuery}
-                            onChange={(e) => {
-                                setSearchQuery(e.target.value);
-                                setCurrentPage(1);
-                            }}
-                            leftIcon={Search}
-                            fullWidth
-                        />
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <Select
-                            options={roleOptions}
-                            value={roleFilter}
-                            onChange={(val) => {
-                                setRoleFilter(val);
-                                setCurrentPage(1);
-                            }}
-                            className="w-40"
-                        />
-                        <Button variant="outline" icon={Filter}>
-                            More Filters
-                        </Button>
-                    </div>
-                </div>
-            </Card>
-
-            {/* Users Table */}
-            {filteredUsers.length === 0 ? (
-                <Card>
-                    <div className="flex flex-col items-center justify-center py-16">
-                        <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-4">
-                            <Users size={32} className="text-slate-300" />
-                        </div>
-                        <p className="text-slate-700 font-medium mb-1">No users found</p>
-                        <p className="text-sm text-slate-500">
-                            Try adjusting your filters or search query.
-                        </p>
-                    </div>
-                </Card>
-            ) : (
-                <Card noPadding>
-                    <Table
-                        columns={columns}
-                        data={paginatedUsers}
-                        keyExtractor={(user) => user.id}
-                        emptyMessage="No users found"
-                    />
-                    {totalPages > 1 && (
-                        <div className="p-4 border-t border-slate-100">
-                            <Pagination
-                                currentPage={currentPage}
-                                totalPages={totalPages}
-                                onPageChange={setCurrentPage}
-                                totalItems={filteredUsers.length}
-                                itemsPerPage={itemsPerPage}
+                <CardBody>
+                    <div className="flex flex-col sm:flex-row gap-4">
+                        <div className="flex-1">
+                            <Input
+                                placeholder="Search by name, username, or email..."
+                                value={searchQuery}
+                                onChange={(e) => {
+                                    setSearchQuery(e.target.value);
+                                    setCurrentPage(1);
+                                }}
+                                leftIcon={Search}
+                                fullWidth
                             />
                         </div>
-                    )}
-                </Card>
-            )}
+                        <div className="flex gap-3">
+                            <div className="w-40">
+                                <Select
+                                    options={roleOptions}
+                                    value={roleFilter}
+                                    onChange={(val) => {
+                                        setRoleFilter(val);
+                                        setCurrentPage(1);
+                                    }}
+                                    fullWidth
+                                />
+                            </div>
+                            <div className="w-40">
+                                <Select
+                                    options={statusOptions}
+                                    value={statusFilter}
+                                    onChange={(val) => {
+                                        setStatusFilter(val);
+                                        setCurrentPage(1);
+                                    }}
+                                    fullWidth
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </CardBody>
+            </Card>
 
-            {/* Create/Edit User Modal */}
+            <Card noPadding>
+                <Table
+                    columns={columns}
+                    data={paginatedUsers}
+                    keyExtractor={(user) => user.id}
+                    emptyMessage="No users found"
+                />
+                {totalPages > 1 && (
+                    <div className="p-4 border-t border-slate-100 flex justify-end">
+                        <Pagination
+                            currentPage={currentPage}
+                            totalPages={totalPages}
+                            onPageChange={setCurrentPage}
+                        />
+                    </div>
+                )}
+            </Card>
+
             <Modal
                 isOpen={isFormOpen}
                 onClose={() => setIsFormOpen(false)}
-                title={editingUser ? "Edit User" : "Create User"}
+                title={editingUser ? "Edit User" : "New User"}
                 footer={
                     <div className="flex justify-end gap-3">
-                        <Button variant="outline" onClick={() => setIsFormOpen(false)}>
+                        <Button variant="ghost" onClick={() => setIsFormOpen(false)}>
                             Cancel
                         </Button>
                         <Button
                             onClick={handleSubmit}
-                            disabled={createUserMutation.isPending || updateUserMutation.isPending}
+                            isLoading={createUserMutation.isPending || updateUserMutation.isPending}
                         >
-                            {createUserMutation.isPending || updateUserMutation.isPending ? "Saving..." : (editingUser ? "Save Changes" : "Create Member")}
+                            {editingUser ? "Save Changes" : "Create User"}
                         </Button>
                     </div>
                 }
             >
                 <div className="space-y-4">
-                    <Input
-                        label="Full Name"
-                        value={formData.name}
-                        onChange={(e) =>
-                            setFormData((prev) => ({ ...prev, name: e.target.value }))
-                        }
-                        placeholder="John Doe"
-                        fullWidth
-                    />
-                    <Input
-                        label="Email Address"
-                        type="email"
-                        value={formData.email}
-                        onChange={(e) =>
-                            setFormData((prev) => ({ ...prev, email: e.target.value }))
-                        }
-                        placeholder="john@example.com"
-                        fullWidth
-                    />
-                    <div className="space-y-1.5">
-                        <label className="text-sm font-medium text-slate-700">Role</label>
-                        <Select
-                            options={roleOptions.filter(o => o.value !== 'all')}
-                            value={formData.role}
-                            onChange={(val) => setFormData(prev => ({ ...prev, role: val }))}
+                    {formError && (
+                        <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 text-red-700 text-xs">
+                            <AlertCircle size={15} />
+                            <span>{formError}</span>
+                        </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-3">
+                        <Input
+                            label="First Name"
+                            placeholder="Jane"
+                            value={formData.first_name}
+                            onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
                             fullWidth
+                            required
+                        />
+                        <Input
+                            label="Last Name"
+                            placeholder="Smith"
+                            value={formData.last_name}
+                            onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                            fullWidth
+                            required
                         />
                     </div>
+                    {!editingUser && (
+                        <>
+                            <Input
+                                label="Username"
+                                placeholder="janesmith"
+                                value={formData.username}
+                                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                                fullWidth
+                                required
+                            />
+                            <Input
+                                label="Email"
+                                type="email"
+                                placeholder="jane@example.com"
+                                value={formData.email}
+                                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                fullWidth
+                                required
+                            />
+                            <Input
+                                label="Password"
+                                type="password"
+                                placeholder="Strong password (min 8 chars)"
+                                value={formData.password}
+                                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                fullWidth
+                                required
+                            />
+                        </>
+                    )}
+                    <Select
+                        label="Role"
+                        options={editableRoleOptions}
+                        value={formData.role}
+                        onChange={(val) =>
+                            setFormData({ ...formData, role: val as UserRoleName })
+                        }
+                        fullWidth
+                    />
                 </div>
             </Modal>
 
-            {/* Delete Confirmation Modal */}
             <ConfirmDeleteModal
                 isOpen={isDeleteOpen}
                 onClose={() => setIsDeleteOpen(false)}
                 onConfirm={handleDelete}
-                itemName={deletingUser?.name || "User"}
+                title="Delete User"
+                message={`Are you sure you want to delete "${getUserFullName(deletingUser)}"?`}
+                isLoading={deleteUserMutation.isPending}
             />
         </PageWrapper>
     );

@@ -1,10 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { PageHeader } from "@/components/common";
 import { Card, CardBody, Badge, Table, type TableColumn, Input, Button } from "@/components/ui";
-import { Search, Globe, AlertTriangle, CheckCircle2, AlertCircle, Link2, TrendingUp, Info } from "lucide-react";
+import { Search, Globe, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { usePostList } from "@/features/posts/hooks/usePosts";
+import type { Post } from "@/types/api";
 
 interface SEOPost {
     id: string;
@@ -13,16 +16,32 @@ interface SEOPost {
     metaTitleStatus: "good" | "missing" | "long";
     metaDescStatus: "good" | "missing" | "long";
     score: number;
-    internalLinks: number;
-    potential: "high" | "low";
 }
 
-const seoData: SEOPost[] = [
-    { id: "1", title: "K8s Services Deep Dive", slug: "/post/k8s-services", metaTitleStatus: "good", metaDescStatus: "good", score: 95, internalLinks: 12, potential: "low" },
-    { id: "2", title: "Introduction to Rust", slug: "/post/intro-rust", metaTitleStatus: "long", metaDescStatus: "missing", score: 45, internalLinks: 0, potential: "high" },
-    { id: "3", title: "Docker Networking", slug: "/post/docker-net", metaTitleStatus: "good", metaDescStatus: "long", score: 72, internalLinks: 5, potential: "high" },
-    { id: "4", title: "Serverless with AWS", slug: "/post/aws-serverless", metaTitleStatus: "missing", metaDescStatus: "missing", score: 20, internalLinks: 0, potential: "low" },
-];
+function evaluateSeo(post: Post): SEOPost {
+    const titleLen = (post.metaTitle || "").trim().length;
+    const descLen = (post.metaDescription || "").trim().length;
+
+    const metaTitleStatus: SEOPost["metaTitleStatus"] =
+        titleLen === 0 ? "missing" : titleLen > 60 ? "long" : "good";
+    const metaDescStatus: SEOPost["metaDescStatus"] =
+        descLen === 0 ? "missing" : descLen > 160 ? "long" : "good";
+
+    let score = 20;
+    if (metaTitleStatus === "good") score += 40;
+    else if (metaTitleStatus === "long") score += 20;
+    if (metaDescStatus === "good") score += 40;
+    else if (metaDescStatus === "long") score += 20;
+
+    return {
+        id: post.id,
+        title: post.title,
+        slug: `/${post.slug}`,
+        metaTitleStatus,
+        metaDescStatus,
+        score,
+    };
+}
 
 const columns: TableColumn<SEOPost>[] = [
     {
@@ -40,7 +59,7 @@ const columns: TableColumn<SEOPost>[] = [
         header: "Meta Title",
         render: (val) => {
             if (val === "good") return <Badge variant="success" dot>Optimal</Badge>;
-            if (val === "long") return <Badge variant="warning" dot>Too Long</Badge>;
+            if (val === "long") return <Badge variant="warning" dot>Too Long (&gt;60)</Badge>;
             return <Badge variant="danger" dot>Missing</Badge>;
         },
     },
@@ -49,171 +68,103 @@ const columns: TableColumn<SEOPost>[] = [
         header: "Meta Description",
         render: (val) => {
             if (val === "good") return <Badge variant="success" dot>Optimal</Badge>;
-            if (val === "long") return <Badge variant="warning" dot>Too Long</Badge>;
+            if (val === "long") return <Badge variant="warning" dot>Too Long (&gt;160)</Badge>;
             return <Badge variant="danger" dot>Missing</Badge>;
         },
     },
     {
-        key: "internalLinks",
-        header: "Internal Links",
-        align: "center",
+        key: "score",
+        header: "SEO Score",
+        align: "right",
         render: (val) => {
-            const count = val as number;
+            const score = val as number;
             return (
-                <div className="flex flex-col items-center">
-                    <span className={cn(
-                        "text-xs font-bold",
-                        count === 0 ? "text-red-500" : "text-slate-600"
-                    )}>
-                        {count}
-                    </span>
-                    {count === 0 && (
-                        <span className="text-[8px] font-bold text-red-400 uppercase tracking-tighter">Orphaned</span>
+                <span
+                    className={cn(
+                        "font-bold px-2 py-0.5 rounded text-xs",
+                        score >= 80
+                            ? "bg-emerald-50 text-emerald-700"
+                            : score >= 50
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-red-50 text-red-700"
                     )}
-                </div>
+                >
+                    {score}%
+                </span>
             );
         },
     },
     {
-        key: "potential",
-        header: "Potential",
+        key: "actions",
+        header: "",
         align: "right",
-        render: (val) => (
-            val === "high" ? (
-                <Badge variant="success" size="sm" className="bg-emerald-50 text-emerald-700 border-emerald-100">
-                    <TrendingUp size={10} className="mr-1" /> High CTR
-                </Badge>
-            ) : (
-                <span className="text-[10px] text-slate-400 font-medium">Stable</span>
-            )
+        render: (_, row) => (
+            <Link href={`/admin/posts/${row.id}/edit`}>
+                <Button variant="ghost" size="sm">
+                    Optimize
+                </Button>
+            </Link>
         ),
     },
 ];
 
-// Removing duplicate import
+export default function SeoPage() {
+    const [searchQuery, setSearchQuery] = useState("");
+    const { data: posts = [], isLoading } = usePostList({ limit: 100 });
 
-export default function SEOManagementPage() {
+    const seoPosts = useMemo(() => posts.map(evaluateSeo), [posts]);
+    const filtered = useMemo(
+        () =>
+            seoPosts.filter(
+                (p) =>
+                    p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    p.slug.toLowerCase().includes(searchQuery.toLowerCase())
+            ),
+        [seoPosts, searchQuery]
+    );
+
+    if (isLoading) {
+        return (
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+                <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-6">
             <PageHeader
-                title="SEO Management"
-                description="Monitor on-page SEO health across all blog posts"
+                title="SEO Audit"
+                description="Audit meta titles and descriptions across all posts"
                 icon={Globe}
                 breadcrumbs={[
                     { label: "Admin", href: "/admin/dashboard" },
-                    { label: "SEO" },
+                    { label: "SEO Audit" },
                 ]}
-                actions={
-                    <div className="flex gap-2">
-                        <Input placeholder="Search posts..." leftIcon={Search} className="w-64" />
-                        <Button variant="primary">Audit All</Button>
-                    </div>
-                }
             />
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <Card className="bg-emerald-50/30 border-emerald-100">
-                    <CardBody className="flex items-center gap-4">
-                        <div className="p-3 bg-emerald-100 rounded-lg text-emerald-600">
-                            <CheckCircle2 size={24} />
-                        </div>
-                        <div>
-                            <p className="text-sm font-bold text-emerald-900">Optimal Posts</p>
-                            <p className="text-2xl font-bold text-emerald-700">24</p>
-                        </div>
-                    </CardBody>
-                </Card>
-                <Card className="bg-amber-50/30 border-amber-100">
-                    <CardBody className="flex items-center gap-4">
-                        <div className="p-3 bg-amber-100 rounded-lg text-amber-600">
-                            <AlertTriangle size={24} />
-                        </div>
-                        <div>
-                            <p className="text-sm font-bold text-amber-900">Needs SEO Update</p>
-                            <p className="text-2xl font-bold text-amber-700">12</p>
-                        </div>
-                    </CardBody>
-                </Card>
-                <Card className="bg-red-50/30 border-red-100">
-                    <CardBody className="flex items-center gap-4">
-                        <div className="p-3 bg-red-100 rounded-lg text-red-600">
-                            <AlertTriangle size={24} />
-                        </div>
-                        <div>
-                            <p className="text-sm font-bold text-red-900">Critical SEO Issues</p>
-                            <p className="text-2xl font-bold text-red-700">5</p>
-                        </div>
-                    </CardBody>
-                </Card>
-            </div>
+            <Card>
+                <CardBody>
+                    <div className="max-w-md">
+                        <Input
+                            placeholder="Search posts..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            leftIcon={Search}
+                            fullWidth
+                        />
+                    </div>
+                </CardBody>
+            </Card>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 space-y-6">
-                    <Card>
-                        <CardBody className="p-0">
-                            <Table
-                                columns={columns}
-                                data={seoData}
-                                keyExtractor={(row) => row.id}
-                            />
-                        </CardBody>
-                    </Card>
-
-                    <Card className="bg-slate-50 border-dashed border-slate-300 shadow-none">
-                        <CardBody className="py-12 flex flex-col items-center text-center">
-                            <div className="w-12 h-12 rounded-full bg-white border border-slate-200 flex items-center justify-center mb-4">
-                                <Search className="text-slate-400" size={20} />
-                            </div>
-                            <h4 className="font-bold text-slate-800 mb-1">Advanced Audit: Orphaned Posts Detection</h4>
-                            <p className="text-sm text-slate-500 max-w-md mx-6">
-                                We found <strong>2 orphaned posts</strong> that have no internal links pointing to them. This makes it harder for search engines to discover and rank them.
-                            </p>
-                        </CardBody>
-                    </Card>
-                </div>
-
-                <div className="space-y-6">
-                    <Card>
-                        <CardBody className="space-y-6">
-                            <div className="flex items-center gap-2 text-slate-800">
-                                <Link2 size={18} className="text-indigo-600" />
-                                <h3 className="text-xs font-bold uppercase tracking-widest">Internal Link Suggestions</h3>
-                            </div>
-                            <div className="space-y-4">
-                                <div className="p-3 bg-white border border-slate-200 rounded-lg hover:border-indigo-300 transition-colors cursor-pointer group">
-                                    <p className="text-xs font-bold text-slate-800 group-hover:text-indigo-600">Rust Memory Safety</p>
-                                    <p className="text-[10px] text-slate-500 mt-1">Suggest linking from: <strong>Intro to Rust</strong></p>
-                                </div>
-                                <div className="p-3 bg-white border border-slate-200 rounded-lg hover:border-indigo-300 transition-colors cursor-pointer group">
-                                    <p className="text-xs font-bold text-slate-800 group-hover:text-indigo-600">K8s Ingress Controllers</p>
-                                    <p className="text-[10px] text-slate-500 mt-1">Suggest linking from: <strong>K8s Services</strong></p>
-                                </div>
-                            </div>
-                        </CardBody>
-                    </Card>
-
-                    <Card className="bg-blue-600 text-white border-none shadow-indigo-200/50 shadow-lg group overflow-hidden relative">
-                        <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                            <TrendingUp size={80} />
-                        </div>
-                        <CardBody className="space-y-4 relative z-10">
-                            <div className="flex items-center gap-2">
-                                <div className="p-1.5 bg-white/20 rounded-md">
-                                    <Info size={14} />
-                                </div>
-                                <h3 className="text-xs font-bold uppercase tracking-widest text-blue-100">Search Inisght</h3>
-                            </div>
-                            <p className="text-sm font-medium leading-relaxed">
-                                "Docker Networking" has <strong>high impressions</strong> but low CTR.
-                                <span className="block mt-2 font-bold text-blue-100">Action: Refine Meta Title to improve clicks.</span>
-                            </p>
-                            <Button variant="outline" size="sm" className="bg-white/10 border-white/20 text-white hover:bg-white/20 border-none w-full">
-                                Details
-                            </Button>
-                        </CardBody>
-                    </Card>
-                </div>
-            </div>
+            <Card noPadding>
+                <Table
+                    columns={columns}
+                    data={filtered}
+                    keyExtractor={(row) => row.id}
+                    emptyMessage="No posts to audit"
+                />
+            </Card>
         </div>
     );
 }

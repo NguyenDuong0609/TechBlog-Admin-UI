@@ -17,18 +17,39 @@ import {
     ChevronUp,
 } from "lucide-react";
 import { usePostList } from "@/features/posts/hooks/usePosts";
-import { Post } from "@prisma/client";
+import type { Post } from "@/types/api";
+import { extractTipTapPlainText, normalizeTipTapContent } from "@/lib/editor-extensions";
 
 // ─── Helper: Simulate content quality metrics ────────────────────────────────
 
+function countTipTapNodes(node: { type?: string; content?: unknown[]; marks?: Array<{ type?: string }> }): { codeBlocks: number; links: number } {
+    let codeBlocks = node.type === "codeBlock" ? 1 : 0;
+    let links = Array.isArray(node.marks) ? node.marks.filter((m) => m.type === "link").length : 0;
+    if (Array.isArray(node.content)) {
+        for (const child of node.content) {
+            if (child && typeof child === "object") {
+                const sub = countTipTapNodes(child as { type?: string; content?: unknown[]; marks?: Array<{ type?: string }> });
+                codeBlocks += sub.codeBlocks;
+                links += sub.links;
+            }
+        }
+    }
+    return { codeBlocks, links };
+}
+
 function getContentMetrics(post: Post) {
-    const wordCount = post.content.split(/\s+/).filter(Boolean).length;
-    const readingTime = Math.max(1, Math.round(wordCount / 200));
-    // Approximate code blocks by counting ``` pairs
-    const codeBlocks = (post.content.match(/```/g) || []).length / 2;
-    // Count markdown links [text](url)
-    const internalLinks = (post.content.match(/\[.*?\]\(.*?\)/g) || []).length;
-    // Simulated content score based on metrics
+    const doc = normalizeTipTapContent(post.content);
+    const plainText = extractTipTapPlainText(doc);
+    const wordCount = plainText.split(/\s+/).filter(Boolean).length;
+    const readingTime = post.readingTime || Math.max(1, Math.round(wordCount / 200));
+    const { codeBlocks, links: internalLinks } =
+        typeof post.content === "string"
+            ? {
+                  codeBlocks: (post.content.match(/```/g) || []).length / 2,
+                  links: (post.content.match(/\[.*?\]\(.*?\)/g) || []).length,
+              }
+            : countTipTapNodes(doc);
+    // Content score based on metrics
     const score = Math.min(
         100,
         Math.round(
@@ -36,7 +57,7 @@ function getContentMetrics(post: Post) {
             (codeBlocks >= 2 ? 25 : codeBlocks * 12.5) +
             (internalLinks >= 2 ? 20 : internalLinks * 10) +
             (readingTime >= 3 ? 15 : (readingTime / 3) * 15) +
-            (post.published ? 15 : 5)
+            (post.status === "PUBLISHED" ? 15 : 5)
         )
     );
 
@@ -264,11 +285,11 @@ export default function ContentQualityPage() {
                                             </p>
                                             <div className="flex items-center gap-3 mt-1">
                                                 <Badge
-                                                    variant={post.published ? "success" : "warning"}
+                                                    variant={post.status === "PUBLISHED" ? "success" : "warning"}
                                                     size="sm"
                                                     dot
                                                 >
-                                                    {post.published ? "Published" : "Draft"}
+                                                    {post.status}
                                                 </Badge>
                                                 <span className="text-xs text-slate-400">
                                                     {m.wordCount} words · {m.readingTime} min read

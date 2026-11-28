@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import QueryProvider from "@/providers/QueryProvider";
 import { ReviewModeProvider } from "@/providers/ReviewModeProvider";
+import { Toaster } from "@/components/ui/Toaster";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,6 +33,7 @@ export default function RootLayout({
         <QueryProvider>
           <ReviewModeProvider>
             {children}
+            <Toaster />
           </ReviewModeProvider>
         </QueryProvider>
       </body>

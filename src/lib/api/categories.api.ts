@@ -1,25 +1,31 @@
-import http, { ApiResponse } from './http';
-import { Category } from '@prisma/client';
+import http, { ApiResponse } from "./http";
+import type { Category, FindAllResponse } from "@/types/api";
 
-export interface CategoryWithCount extends Category {
-    postCount: number;
+export interface CreateCategoryPayload {
+    name: string;
+    slug?: string;
+    description?: string;
+    color?: string;
+    icon?: string;
 }
 
+export type UpdateCategoryPayload = Partial<CreateCategoryPayload>;
+
 export const categoriesApi = {
-    getAll: async (): Promise<ApiResponse<CategoryWithCount[]>> => {
-        return http.get('/categories');
+    getAll: async (offset = 0, limit = 100): Promise<ApiResponse<FindAllResponse<Category>>> => {
+        return http.get("/categories", { params: { offset, limit } });
     },
 
-    getById: async (id: string): Promise<ApiResponse<CategoryWithCount>> => {
+    getById: async (id: string): Promise<ApiResponse<Category>> => {
         return http.get(`/categories/${id}`);
     },
 
-    create: async (data: any): Promise<ApiResponse<Category>> => {
-        return http.post('/categories', data);
+    create: async (data: CreateCategoryPayload): Promise<ApiResponse<Category>> => {
+        return http.post("/categories", data);
     },
 
-    update: async (id: string, data: any): Promise<ApiResponse<Category>> => {
-        return http.put(`/categories/${id}`, data);
+    update: async (id: string, data: UpdateCategoryPayload): Promise<ApiResponse<Category>> => {
+        return http.patch(`/categories/${id}`, data);
     },
 
     delete: async (id: string): Promise<ApiResponse<void>> => {

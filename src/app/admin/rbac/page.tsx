@@ -190,6 +190,7 @@ export default function RBACPage() {
                     <div className="space-y-6 pb-20">
                         {rbac.activeTab === "permissions" && (
                             <PermissionMatrix
+                                permissionGroups={rbac.permissionGroups}
                                 activePermissions={rbac.activePermissions}
                                 isSystemRole={rbac.activeRole.isSystem}
                                 isReviewMode={isReviewMode}
@@ -281,6 +282,7 @@ export default function RBACPage() {
                 changes={rbac.permissionChanges}
                 roleName={rbac.activeRole.name}
                 roleId={rbac.activeRole.id}
+                users={rbac.users}
             />
 
             {/* Bulk Assign Modal */}
@@ -289,9 +291,8 @@ export default function RBACPage() {
                 onClose={() => rbac.setIsBulkAssignOpen(false)}
                 roleId={rbac.activeRole.id}
                 roleName={rbac.activeRole.name}
-                onAssign={(userIds) => {
-                    rbac.addToast("success", "Users assigned", `${userIds.length} users assigned to ${rbac.activeRole.name}.`);
-                }}
+                users={rbac.users}
+                onAssign={rbac.handleAssignUsers}
             />
 
             {/* Toast Notifications */}

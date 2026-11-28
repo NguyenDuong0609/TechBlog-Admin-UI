@@ -83,11 +83,18 @@ export function ShadcnPostForm({ post, onSuccess }: ShadcnPostFormProps) {
     }, [title, post, form]);
 
     async function onSubmit(values: z.infer<typeof postSchema>) {
+        const payload = {
+            title: values.title,
+            slug: values.slug,
+            content: values.content,
+            categoryId: values.categoryId || undefined,
+            tagIds: values.tags,
+        };
         try {
             if (post) {
-                await updatePost.mutateAsync({ id: post.id, data: values });
+                await updatePost.mutateAsync({ id: post.id, data: payload });
             } else {
-                await createPost.mutateAsync(values);
+                await createPost.mutateAsync(payload);
             }
             onSuccess();
         } catch (error) {

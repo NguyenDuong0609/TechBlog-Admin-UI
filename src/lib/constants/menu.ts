@@ -12,13 +12,10 @@ import {
     Globe,
     ShieldCheck,
     MessageSquare,
-    FileEdit,
+    Layers,
     type LucideIcon,
 } from "lucide-react";
 
-/**
- * Menu item structure for sidebar navigation
- */
 export interface MenuItem {
     label: string;
     icon: LucideIcon;
@@ -27,10 +24,6 @@ export interface MenuItem {
     children?: MenuItem[];
 }
 
-/**
- * Admin sidebar menu configuration
- * Grouped for better navigation
- */
 export const adminMenuGroups = [
     {
         title: "Main",
@@ -40,13 +33,7 @@ export const adminMenuGroups = [
                 icon: LayoutDashboard,
                 href: "/admin/dashboard",
             },
-            {
-                label: "Drafts",
-                icon: FileEdit,
-                href: "/admin/posts?status=draft",
-                badge: 4,
-            },
-        ]
+        ],
     },
     {
         title: "Publishing",
@@ -55,6 +42,11 @@ export const adminMenuGroups = [
                 label: "Posts",
                 icon: FileText,
                 href: "/admin/posts",
+            },
+            {
+                label: "Series",
+                icon: Layers,
+                href: "/admin/series",
             },
             {
                 label: "Categories",
@@ -70,9 +62,8 @@ export const adminMenuGroups = [
                 label: "Comments",
                 icon: MessageSquare,
                 href: "/admin/comments",
-                badge: 12,
             },
-        ]
+        ],
     },
     {
         title: "Insights",
@@ -92,7 +83,7 @@ export const adminMenuGroups = [
                 icon: Globe,
                 href: "/admin/seo",
             },
-        ]
+        ],
     },
     {
         title: "Platform",
@@ -122,11 +113,10 @@ export const adminMenuGroups = [
                 icon: ShieldCheck,
                 href: "/admin/rbac",
             },
-        ]
-    }
+        ],
+    },
 ];
 
-// Compatibility constant (optional)
-export const adminMenu = adminMenuGroups.flatMap(g => g.items);
+export const adminMenu = adminMenuGroups.flatMap((g) => g.items);
 
 export type { LucideIcon };

@@ -11,7 +11,7 @@ import { permissionManifest, ROLE_TEMPLATES, ALL_PERMISSION_IDS, PERMISSION_DEPE
 interface RoleFormModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onSubmit: (data: RoleFormData) => boolean | void;
+    onSubmit: (data: RoleFormData) => boolean | void | Promise<boolean | void>;
     mode: "create" | "edit";
     existingRole?: Role | null;
     roles: Role[];
