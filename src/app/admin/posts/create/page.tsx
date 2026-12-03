@@ -11,13 +11,14 @@ import {
     extractTipTapPlainText,
     type TipTapDoc,
 } from "@/lib/editor-extensions";
-import { FilePlus, Save, ArrowLeft, X, AlertCircle, Globe, Eye } from "lucide-react";
-import { useCreatePost, usePublishPost } from "@/features/posts/hooks/usePosts";
+import { FilePlus, Save, ArrowLeft, X, AlertCircle, Globe, Eye, Send } from "lucide-react";
+import { useCreatePost, usePublishPost, useSubmitPost } from "@/features/posts/hooks/usePosts";
 import { usePostPreview } from "@/features/posts/hooks/usePostPreview";
 import { PostPreviewModal } from "@/components/modals/PostPreviewModal";
 import { useCategoryList } from "@/features/categories/hooks/useCategories";
 import { useTagList } from "@/features/tags/hooks/useTags";
-import type { PostLevel } from "@/types/api";
+import { useAuthStore } from "@/store/auth.store";
+import { getUserRoleName, type PostLevel } from "@/types/api";
 
 const RichTextEditor = dynamic(
     () => import("@/components/ui/RichTextEditor").then((mod) => mod.RichTextEditor),
@@ -33,8 +34,11 @@ const levelOptions = [
 
 export default function CreatePostPage() {
     const router = useRouter();
+    const user = useAuthStore((s) => s.user);
+    const isAdmin = getUserRoleName(user?.role) === "Admin";
     const createPostMutation = useCreatePost();
     const publishPostMutation = usePublishPost();
+    const submitPostMutation = useSubmitPost();
     const preview = usePostPreview();
 
     const { data: categories = [] } = useCategoryList();
@@ -107,7 +111,11 @@ export default function CreatePostPage() {
             });
 
             if (publishImmediately && created?.id) {
-                await publishPostMutation.mutateAsync(created.id);
+                if (isAdmin) {
+                    await publishPostMutation.mutateAsync(created.id);
+                } else {
+                    await submitPostMutation.mutateAsync(created.id);
+                }
             }
 
             setIsDirty(false);
@@ -117,7 +125,10 @@ export default function CreatePostPage() {
         }
     };
 
-    const isSubmitting = createPostMutation.isPending || publishPostMutation.isPending;
+    const isSubmitting =
+        createPostMutation.isPending ||
+        publishPostMutation.isPending ||
+        submitPostMutation.isPending;
 
     return (
         <div className="space-y-6">
@@ -152,11 +163,11 @@ export default function CreatePostPage() {
                             Save Draft
                         </Button>
                         <Button
-                            icon={Globe}
+                            icon={isAdmin ? Globe : Send}
                             isLoading={isSubmitting}
                             onClick={() => handleSave(true)}
                         >
-                            Publish
+                            {isAdmin ? "Publish" : "Submit for Review"}
                         </Button>
                     </div>
                 }

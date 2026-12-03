@@ -11,7 +11,7 @@ export interface FindAllResponse<T> {
     count: number;
 }
 
-export type PostStatus = "DRAFT" | "PENDING" | "PUBLISHED" | "ARCHIVED";
+export type PostStatus = "DRAFT" | "PENDING" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
 export type PostLevel = "basic" | "series" | "lab" | "advanced";
 export type UserRoleName = "Admin" | "Author" | "User" | "TeamLeader";
 
@@ -29,6 +29,40 @@ export interface UserRole {
     permissions?: PermissionItem[];
     created_at?: string;
     updated_at?: string;
+}
+
+export interface PostModerationLog {
+    id: string;
+    postId: string;
+    action: "SUBMITTED" | "APPROVED" | "REJECTED" | "ARCHIVED" | "RESTORED" | "WITHDRAWN" | "PUBLISHED" | "SCHEDULED" | "SCHEDULE_CANCELLED";
+    actorId?: string | null;
+    actor?: User | null;
+    reason?: string | null;
+    created_at: string;
+}
+
+export interface PostRevision {
+    id: string;
+    postId: string;
+    version: number;
+    title: string;
+    content: Record<string, unknown> | string;
+    excerpt?: string | null;
+    status: PostStatus;
+    createdBy?: string | null;
+    created_at: string;
+}
+
+export interface NotificationItem {
+    id: string;
+    type: string;
+    title: string;
+    message?: string;
+    data?: Record<string, unknown>;
+    isRead: boolean;
+    userId: string;
+    actorId?: string | null;
+    created_at: string;
 }
 
 export interface User {
@@ -63,6 +97,40 @@ export interface Category {
     updated_at?: string;
 }
 
+export interface PostModerationLog {
+    id: string;
+    postId: string;
+    action: "SUBMITTED" | "APPROVED" | "REJECTED" | "ARCHIVED" | "RESTORED" | "WITHDRAWN" | "PUBLISHED" | "SCHEDULED" | "SCHEDULE_CANCELLED";
+    actorId?: string | null;
+    actor?: User | null;
+    reason?: string | null;
+    created_at: string;
+}
+
+export interface PostRevision {
+    id: string;
+    postId: string;
+    version: number;
+    title: string;
+    content: Record<string, unknown> | string;
+    excerpt?: string | null;
+    status: PostStatus;
+    createdBy?: string | null;
+    created_at: string;
+}
+
+export interface NotificationItem {
+    id: string;
+    type: string;
+    title: string;
+    message?: string;
+    data?: Record<string, unknown>;
+    isRead: boolean;
+    userId: string;
+    actorId?: string | null;
+    created_at: string;
+}
+
 export interface Tag {
     id: string;
     name: string;
@@ -70,6 +138,40 @@ export interface Tag {
     usageCount: number;
     created_at?: string;
     updated_at?: string;
+}
+
+export interface PostModerationLog {
+    id: string;
+    postId: string;
+    action: "SUBMITTED" | "APPROVED" | "REJECTED" | "ARCHIVED" | "RESTORED" | "WITHDRAWN" | "PUBLISHED" | "SCHEDULED" | "SCHEDULE_CANCELLED";
+    actorId?: string | null;
+    actor?: User | null;
+    reason?: string | null;
+    created_at: string;
+}
+
+export interface PostRevision {
+    id: string;
+    postId: string;
+    version: number;
+    title: string;
+    content: Record<string, unknown> | string;
+    excerpt?: string | null;
+    status: PostStatus;
+    createdBy?: string | null;
+    created_at: string;
+}
+
+export interface NotificationItem {
+    id: string;
+    type: string;
+    title: string;
+    message?: string;
+    data?: Record<string, unknown>;
+    isRead: boolean;
+    userId: string;
+    actorId?: string | null;
+    created_at: string;
 }
 
 export interface Post {
@@ -88,6 +190,11 @@ export interface Post {
     isFeatured: boolean;
     isEditorsChoice: boolean;
     publishedAt?: string | null;
+    submittedAt?: string | null;
+    scheduledAt?: string | null;
+    approvedById?: string | null;
+    approvedAt?: string | null;
+    withdrawnFromReview?: boolean;
     metaTitle?: string;
     metaDescription?: string;
     rejectReason?: string | null;
@@ -121,6 +228,40 @@ export interface SettingItem {
     isPublic: boolean;
     created_at?: string;
     updated_at?: string;
+}
+
+export interface PostModerationLog {
+    id: string;
+    postId: string;
+    action: "SUBMITTED" | "APPROVED" | "REJECTED" | "ARCHIVED" | "RESTORED" | "WITHDRAWN" | "PUBLISHED" | "SCHEDULED" | "SCHEDULE_CANCELLED";
+    actorId?: string | null;
+    actor?: User | null;
+    reason?: string | null;
+    created_at: string;
+}
+
+export interface PostRevision {
+    id: string;
+    postId: string;
+    version: number;
+    title: string;
+    content: Record<string, unknown> | string;
+    excerpt?: string | null;
+    status: PostStatus;
+    createdBy?: string | null;
+    created_at: string;
+}
+
+export interface NotificationItem {
+    id: string;
+    type: string;
+    title: string;
+    message?: string;
+    data?: Record<string, unknown>;
+    isRead: boolean;
+    userId: string;
+    actorId?: string | null;
+    created_at: string;
 }
 
 export interface SeriesPost {

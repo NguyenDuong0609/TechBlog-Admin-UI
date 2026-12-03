@@ -33,6 +33,8 @@ import {
     Eye,
     Clock,
     AlertTriangle,
+    Calendar,
+    CalendarX,
 } from "lucide-react";
 import {
     usePostList,
@@ -43,6 +45,9 @@ import {
     useArchivePost,
     useApprovePost,
     useRejectPost,
+    usePendingPostCount,
+    useSchedulePost,
+    useCancelSchedulePost,
 } from "@/features/posts/hooks/usePosts";
 import { useReviewMode } from "@/providers/ReviewModeProvider";
 import { useAuthStore } from "@/store/auth.store";
@@ -52,6 +57,7 @@ const statusOptions = [
     { value: "all", label: "All Status" },
     { value: "PUBLISHED", label: "Published" },
     { value: "PENDING", label: "Pending Review" },
+    { value: "SCHEDULED", label: "Scheduled" },
     { value: "DRAFT", label: "Draft" },
     { value: "ARCHIVED", label: "Archived" },
 ];
@@ -59,6 +65,7 @@ const statusOptions = [
 const statusBadgeMap: Record<string, "success" | "warning" | "info" | "default"> = {
     PUBLISHED: "success",
     PENDING: "info",
+    SCHEDULED: "info",
     DRAFT: "warning",
     ARCHIVED: "default",
 };
@@ -92,11 +99,16 @@ export default function PostsPage() {
     const archivePostMutation = useArchivePost();
     const approvePostMutation = useApprovePost();
     const rejectPostMutation = useRejectPost();
+    const schedulePostMutation = useSchedulePost();
+    const cancelScheduleMutation = useCancelSchedulePost();
+    const { data: pendingCountData } = usePendingPostCount(isAdmin);
 
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [deletingPost, setDeletingPost] = useState<Post | null>(null);
     const [rejectingPost, setRejectingPost] = useState<Post | null>(null);
     const [rejectReason, setRejectReason] = useState("");
+    const [schedulingPost, setSchedulingPost] = useState<Post | null>(null);
+    const [scheduledAtInput, setScheduledAtInput] = useState("");
 
     const handleOpenDelete = (post: Post) => {
         setDeletingPost(post);
@@ -115,7 +127,7 @@ export default function PostsPage() {
     };
 
     const handleReject = async () => {
-        if (!rejectingPost || !rejectReason.trim()) return;
+        if (!rejectingPost || rejectReason.trim().length < 5) return;
         try {
             await rejectPostMutation.mutateAsync({
                 id: rejectingPost.id,
@@ -125,6 +137,20 @@ export default function PostsPage() {
             setRejectReason("");
         } catch (err) {
             console.error("Failed to reject post", err);
+        }
+    };
+
+    const handleSchedule = async () => {
+        if (!schedulingPost || !scheduledAtInput) return;
+        try {
+            await schedulePostMutation.mutateAsync({
+                id: schedulingPost.id,
+                scheduledAt: new Date(scheduledAtInput).toISOString(),
+            });
+            setSchedulingPost(null);
+            setScheduledAtInput("");
+        } catch (err) {
+            console.error("Failed to schedule post", err);
         }
     };
 
@@ -237,14 +263,26 @@ export default function PostsPage() {
                             >
                                 <Send size={15} className="text-blue-600" />
                             </Button>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                title="Publish directly"
-                                onClick={() => publishPostMutation.mutate(post.id)}
-                            >
-                                <Globe size={15} className="text-emerald-600" />
-                            </Button>
+                            {isAdmin && (
+                                <>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        title="Publish directly"
+                                        onClick={() => publishPostMutation.mutate(post.id)}
+                                    >
+                                        <Globe size={15} className="text-emerald-600" />
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        title="Schedule publish"
+                                        onClick={() => setSchedulingPost(post)}
+                                    >
+                                        <Calendar size={15} className="text-indigo-600" />
+                                    </Button>
+                                </>
+                            )}
                         </>
                     )}
                     {!isReviewMode && post.status === "PENDING" && isAdmin && (
@@ -260,12 +298,30 @@ export default function PostsPage() {
                             <Button
                                 variant="ghost"
                                 size="sm"
+                                title="Schedule publish"
+                                onClick={() => setSchedulingPost(post)}
+                            >
+                                <Calendar size={15} className="text-indigo-600" />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="sm"
                                 title="Reject"
                                 onClick={() => setRejectingPost(post)}
                             >
                                 <XCircle size={15} className="text-amber-600" />
                             </Button>
                         </>
+                    )}
+                    {!isReviewMode && post.status === "SCHEDULED" && isAdmin && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Cancel schedule"
+                            onClick={() => cancelScheduleMutation.mutate(post.id)}
+                        >
+                            <CalendarX size={15} className="text-amber-600" />
+                        </Button>
                     )}
                     {!isReviewMode && post.status === "PUBLISHED" && (
                         <Button
@@ -362,7 +418,19 @@ export default function PostsPage() {
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {isAdmin && (pendingCountData?.count ?? 0) > 0 && (
+                            <button
+                                onClick={() => {
+                                    setStatusFilter("PENDING");
+                                    setQuickFilter("all");
+                                    setCurrentPage(1);
+                                }}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 transition-colors"
+                            >
+                                Pending Queue ({pendingCountData?.count})
+                            </button>
+                        )}
                         {[
                             { id: "all", label: `All (${posts.length})` },
                             {
@@ -444,7 +512,7 @@ export default function PostsPage() {
                             variant="danger"
                             onClick={handleReject}
                             isLoading={rejectPostMutation.isPending}
-                            disabled={!rejectReason.trim()}
+                            disabled={rejectReason.trim().length < 5}
                         >
                             Reject Post
                         </Button>
@@ -453,13 +521,54 @@ export default function PostsPage() {
             >
                 <div className="space-y-3">
                     <p className="text-sm text-slate-600">
-                        Provide feedback for rejecting <strong>{rejectingPost?.title}</strong>:
+                        Provide feedback for rejecting <strong>{rejectingPost?.title}</strong> (min 5 characters):
                     </p>
                     <textarea
                         value={rejectReason}
                         onChange={(e) => setRejectReason(e.target.value)}
                         rows={3}
-                        placeholder="Reason for rejection..."
+                        placeholder="Reason for rejection (at least 5 characters)..."
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                </div>
+            </Modal>
+
+            <Modal
+                isOpen={!!schedulingPost}
+                onClose={() => {
+                    setSchedulingPost(null);
+                    setScheduledAtInput("");
+                }}
+                title="Schedule Post Publication"
+                footer={
+                    <div className="flex justify-end gap-3">
+                        <Button
+                            variant="ghost"
+                            onClick={() => {
+                                setSchedulingPost(null);
+                                setScheduledAtInput("");
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            onClick={handleSchedule}
+                            isLoading={schedulePostMutation.isPending}
+                            disabled={!scheduledAtInput}
+                        >
+                            Schedule Publish
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-3">
+                    <p className="text-sm text-slate-600">
+                        Choose a future date and time to publish <strong>{schedulingPost?.title}</strong>:
+                    </p>
+                    <input
+                        type="datetime-local"
+                        value={scheduledAtInput}
+                        onChange={(e) => setScheduledAtInput(e.target.value)}
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     />
                 </div>

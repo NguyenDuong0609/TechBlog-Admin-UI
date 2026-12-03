@@ -1,5 +1,12 @@
 import http, { ApiResponse } from "./http";
-import type { FindAllResponse, Post, PostLevel, PostStatus } from "@/types/api";
+import type {
+    FindAllResponse,
+    Post,
+    PostLevel,
+    PostModerationLog,
+    PostRevision,
+    PostStatus,
+} from "@/types/api";
 
 export interface QueryPostsParams {
     status?: PostStatus;
@@ -8,7 +15,7 @@ export interface QueryPostsParams {
     level?: PostLevel;
     authorId?: string;
     search?: string;
-    sort?: "newest" | "oldest" | "popular" | "trending";
+    sort?: "newest" | "oldest" | "popular" | "trending" | "submittedAt_asc" | "submittedAt_desc";
     offset?: number;
     limit?: number;
 }
@@ -84,5 +91,37 @@ export const postsApi = {
 
     reject: async (id: string, reason: string): Promise<ApiResponse<Post>> => {
         return http.post(`/posts/${id}/reject`, { reason });
+    },
+
+    getPendingCount: async (): Promise<ApiResponse<{ count: number }>> => {
+        return http.get("/posts/admin/pending-count");
+    },
+
+    getModerationLogs: async (id: string): Promise<ApiResponse<PostModerationLog[]>> => {
+        return http.get(`/posts/${id}/moderation-logs`);
+    },
+
+    getRevisions: async (id: string): Promise<ApiResponse<PostRevision[]>> => {
+        return http.get(`/posts/${id}/revisions`);
+    },
+
+    restoreRevision: async (id: string, version: number): Promise<ApiResponse<Post>> => {
+        return http.post(`/posts/${id}/revisions/${version}/restore`);
+    },
+
+    getPreview: async (id: string): Promise<ApiResponse<Post>> => {
+        return http.get(`/posts/${id}/preview`);
+    },
+
+    createPreviewToken: async (id: string): Promise<ApiResponse<{ token: string; expiresAt: string }>> => {
+        return http.post(`/posts/${id}/preview-token`);
+    },
+
+    schedule: async (id: string, scheduledAt: string): Promise<ApiResponse<Post>> => {
+        return http.post(`/posts/${id}/schedule`, { scheduledAt });
+    },
+
+    cancelSchedule: async (id: string): Promise<ApiResponse<Post>> => {
+        return http.post(`/posts/${id}/cancel-schedule`);
     },
 };

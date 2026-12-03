@@ -6,7 +6,13 @@ import {
     type UpdatePostPayload,
 } from "@/lib/api/posts.api";
 import { useAuthStore } from "@/store/auth.store";
-import { getUserRoleName, type FindAllResponse, type Post } from "@/types/api";
+import {
+    getUserRoleName,
+    type FindAllResponse,
+    type Post,
+    type PostModerationLog,
+    type PostRevision,
+} from "@/types/api";
 import { toast } from "@/lib/toast";
 
 const getErrorMessage = (err: unknown, fallback: string) =>
@@ -105,7 +111,11 @@ export function useUpdatePost() {
                 queryClient.invalidateQueries({ queryKey: ["posts", data.id] });
             }
             queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-            toast.success("Post updated successfully");
+            if (data?.withdrawnFromReview) {
+                toast.info("Post updated and withdrawn to DRAFT for re-review");
+            } else {
+                toast.success("Post updated successfully");
+            }
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to update post")),
     });
@@ -203,5 +213,103 @@ export function useRejectPost() {
             toast.info("Post rejected and returned to author");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to reject post")),
+    });
+}
+
+export function usePendingPostCount(enabled = true) {
+    return useQuery<{ count: number }>({
+        queryKey: ["posts", "pending-count"],
+        queryFn: async () => {
+            const response = await postsApi.getPendingCount();
+            return response.data || { count: 0 };
+        },
+        enabled,
+        refetchInterval: 30000,
+    });
+}
+
+export function useModerationLogs(id: string) {
+    return useQuery<PostModerationLog[]>({
+        queryKey: ["posts", id, "moderation-logs"],
+        queryFn: async () => {
+            const response = await postsApi.getModerationLogs(id);
+            return response.data || [];
+        },
+        enabled: !!id,
+    });
+}
+
+export function usePostRevisions(id: string) {
+    return useQuery<PostRevision[]>({
+        queryKey: ["posts", id, "revisions"],
+        queryFn: async () => {
+            const response = await postsApi.getRevisions(id);
+            return response.data || [];
+        },
+        enabled: !!id,
+    });
+}
+
+export function useRestoreRevision() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ id, version }: { id: string; version: number }) => {
+            const response = await postsApi.restoreRevision(id, version);
+            return response.data;
+        },
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: ["posts"] });
+            if (data?.id) {
+                queryClient.invalidateQueries({ queryKey: ["posts", data.id] });
+            }
+            toast.success(
+                data?.withdrawnFromReview
+                    ? "Revision restored (post withdrawn to DRAFT)"
+                    : "Revision restored successfully",
+            );
+        },
+        onError: (err) => toast.error(getErrorMessage(err, "Failed to restore revision")),
+    });
+}
+
+export function useCreatePreviewToken() {
+    return useMutation({
+        mutationFn: async (id: string) => {
+            const response = await postsApi.createPreviewToken(id);
+            return response.data;
+        },
+        onError: (err) => toast.error(getErrorMessage(err, "Failed to create preview link")),
+    });
+}
+
+export function useSchedulePost() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ id, scheduledAt }: { id: string; scheduledAt: string }) => {
+            const response = await postsApi.schedule(id, scheduledAt);
+            return response.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["posts"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            toast.success("Post scheduled for publication");
+        },
+        onError: (err) => toast.error(getErrorMessage(err, "Failed to schedule post")),
+    });
+}
+
+export function useCancelSchedulePost() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: string) => {
+            const response = await postsApi.cancelSchedule(id);
+            return response.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["posts"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            toast.success("Schedule cancelled (moved to DRAFT)");
+        },
+        onError: (err) => toast.error(getErrorMessage(err, "Failed to cancel schedule")),
     });
 }

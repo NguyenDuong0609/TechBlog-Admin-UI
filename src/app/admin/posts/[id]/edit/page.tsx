@@ -12,19 +12,40 @@ import {
     normalizeTipTapContent,
     type TipTapDoc,
 } from "@/lib/editor-extensions";
-import { Edit, Save, ArrowLeft, X, Trash2, Loader2, AlertCircle, Globe, Send, Eye } from "lucide-react";
+import {
+    Edit,
+    Save,
+    ArrowLeft,
+    X,
+    Trash2,
+    Loader2,
+    AlertCircle,
+    Globe,
+    Send,
+    Eye,
+    History,
+    RotateCcw,
+    Share2,
+    ShieldCheck,
+} from "lucide-react";
 import {
     usePostDetail,
     useUpdatePost,
     useDeletePost,
     usePublishPost,
     useSubmitPost,
+    useModerationLogs,
+    usePostRevisions,
+    useRestoreRevision,
+    useCreatePreviewToken,
 } from "@/features/posts/hooks/usePosts";
 import { usePostPreview } from "@/features/posts/hooks/usePostPreview";
 import { PostPreviewModal } from "@/components/modals/PostPreviewModal";
 import { useCategoryList } from "@/features/categories/hooks/useCategories";
 import { useTagList } from "@/features/tags/hooks/useTags";
-import type { PostLevel } from "@/types/api";
+import { useAuthStore } from "@/store/auth.store";
+import { getUserRoleName, type PostLevel } from "@/types/api";
+import { toast } from "@/lib/toast";
 
 const RichTextEditor = dynamic(
     () => import("@/components/ui/RichTextEditor").then((mod) => mod.RichTextEditor),
@@ -42,15 +63,21 @@ export default function EditPostPage() {
     const router = useRouter();
     const params = useParams();
     const postId = params.id as string;
+    const user = useAuthStore((s) => s.user);
+    const isAdmin = getUserRoleName(user?.role) === "Admin";
 
     const { data: post, isLoading, error: loadError } = usePostDetail(postId);
     const { data: categories = [] } = useCategoryList();
     const { data: tags = [] } = useTagList();
+    const { data: moderationLogs = [] } = useModerationLogs(postId);
+    const { data: revisions = [] } = usePostRevisions(postId);
 
     const updatePostMutation = useUpdatePost();
     const deletePostMutation = useDeletePost();
     const publishPostMutation = usePublishPost();
     const submitPostMutation = useSubmitPost();
+    const restoreRevisionMutation = useRestoreRevision();
+    const createPreviewTokenMutation = useCreatePreviewToken();
     const preview = usePostPreview();
 
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -194,6 +221,23 @@ export default function EditPostPage() {
                         >
                             Xem trước
                         </Button>
+                        <Button
+                            variant="outline"
+                            icon={Share2}
+                            isLoading={createPreviewTokenMutation.isPending}
+                            onClick={async () => {
+                                const res = await createPreviewTokenMutation.mutateAsync(postId);
+                                if (res?.token) {
+                                    const clientOrigin =
+                                        process.env.NEXT_PUBLIC_CLIENT_URL || "http://localhost:3001";
+                                    const url = `${clientOrigin}/blog/preview/${res.token}`;
+                                    await navigator.clipboard?.writeText(url).catch(() => {});
+                                    toast.success(`Preview link copied (${res.token.slice(0, 12)}...)`);
+                                }
+                            }}
+                        >
+                            Share Preview
+                        </Button>
                         {post.status === "DRAFT" && (
                             <Button
                                 variant="outline"
@@ -204,7 +248,7 @@ export default function EditPostPage() {
                                 Submit
                             </Button>
                         )}
-                        {post.status !== "PUBLISHED" && (
+                        {isAdmin && post.status !== "PUBLISHED" && (
                             <Button
                                 variant="outline"
                                 icon={Globe}
@@ -231,6 +275,15 @@ export default function EditPostPage() {
                     </div>
                 }
             />
+
+            {post.status === "PENDING" && !isAdmin && (
+                <div className="flex items-center gap-2.5 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+                    <AlertCircle size={18} className="shrink-0" />
+                    <span>
+                        Bài viết đang chờ duyệt (PENDING). Nếu bạn lưu chỉnh sửa, bài viết sẽ tự động rút về trạng thái DRAFT để gửi duyệt lại.
+                    </span>
+                </div>
+            )}
 
             {saveError && (
                 <div className="flex items-center gap-2.5 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
@@ -363,6 +416,70 @@ export default function EditPostPage() {
                                     className="w-full px-4 py-2.5 rounded-lg bg-white border border-slate-200 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                                 />
                             </div>
+                        </CardBody>
+                    </Card>
+
+                    <Card>
+                        <CardBody className="space-y-3">
+                            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                <ShieldCheck size={14} /> Moderation Logs ({moderationLogs.length})
+                            </h3>
+                            {moderationLogs.length === 0 ? (
+                                <p className="text-xs text-slate-400">No moderation history yet.</p>
+                            ) : (
+                                <div className="space-y-2 max-h-48 overflow-y-auto">
+                                    {moderationLogs.map((log) => (
+                                        <div key={log.id} className="text-xs border-l-2 border-indigo-200 pl-2.5 py-0.5">
+                                            <div className="font-semibold text-slate-700">{log.action}</div>
+                                            {log.reason && (
+                                                <div className="text-slate-500">{log.reason}</div>
+                                            )}
+                                            <div className="text-[10px] text-slate-400">
+                                                {new Date(log.created_at).toLocaleString()}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </CardBody>
+                    </Card>
+
+                    <Card>
+                        <CardBody className="space-y-3">
+                            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                <History size={14} /> Revisions ({revisions.length})
+                            </h3>
+                            {revisions.length === 0 ? (
+                                <p className="text-xs text-slate-400">No revisions recorded yet.</p>
+                            ) : (
+                                <div className="space-y-2 max-h-48 overflow-y-auto">
+                                    {revisions.map((rev) => (
+                                        <div key={rev.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-0">
+                                            <div className="min-w-0">
+                                                <span className="font-semibold text-slate-700">v{rev.version}</span>
+                                                <span className="ml-1.5 text-slate-500 truncate">{rev.status}</span>
+                                                <div className="text-[10px] text-slate-400">
+                                                    {new Date(rev.created_at).toLocaleString()}
+                                                </div>
+                                            </div>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                title="Restore this revision"
+                                                isLoading={restoreRevisionMutation.isPending}
+                                                onClick={() =>
+                                                    restoreRevisionMutation.mutate({
+                                                        id: postId,
+                                                        version: rev.version,
+                                                    })
+                                                }
+                                            >
+                                                <RotateCcw size={13} />
+                                            </Button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </CardBody>
                     </Card>
                 </div>
