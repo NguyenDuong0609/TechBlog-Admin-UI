@@ -1,10 +1,5 @@
-import AdminLayout from "@/app/admin/layout";
-import DashboardPage from "@/app/admin/dashboard/page";
+import { redirect } from "next/navigation";
 
 export default function HomePage() {
-  return (
-    <AdminLayout>
-      <DashboardPage />
-    </AdminLayout>
-  );
+    redirect("/admin/dashboard");
 }

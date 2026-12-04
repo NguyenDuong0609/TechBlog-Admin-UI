@@ -2,6 +2,8 @@ import { cn } from "@/lib/utils";
 import { Sidebar, Navbar, Footer } from "@/components/layout";
 import { SidebarProvider } from "@/hooks/useSidebar";
 import { AuthGuard } from "@/components/auth/AuthGuard";
+import { getSession } from "@/lib/session";
+import { redirect } from "next/navigation";
 
 interface AdminLayoutProps {
     children: React.ReactNode;
@@ -11,9 +13,12 @@ interface AdminLayoutProps {
  * Admin layout component
  * Wraps pages with AuthGuard, sidebar, navbar, and footer
  */
-export default function AdminLayout({ children }: AdminLayoutProps) {
+export default async function AdminLayout({ children }: AdminLayoutProps) {
+    const session = await getSession();
+    if (!session) redirect("/auth/sign-in");
+
     return (
-        <AuthGuard>
+        <AuthGuard projectId={session.projectId}>
             <SidebarProvider>
                 <div className="flex min-h-screen bg-slate-50">
                     <Sidebar />

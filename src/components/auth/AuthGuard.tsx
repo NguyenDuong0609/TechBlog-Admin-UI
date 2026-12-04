@@ -1,43 +1,48 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
-import { getAccessToken } from "@/lib/api/http";
 import { authApi } from "@/lib/api/auth.api";
+import type { ProjectId } from "@/modules/project-modules";
+import {
+    canAccessModule,
+    getModuleForPath,
+} from "@/modules/registry";
+import { useQueryClient } from "@tanstack/react-query";
 
-export function AuthGuard({ children }: { children: React.ReactNode }) {
+export function AuthGuard({
+    children,
+    projectId,
+}: {
+    children: React.ReactNode;
+    projectId: ProjectId;
+}) {
     const router = useRouter();
-    const { user, hasHydrated, setUser, logout } = useAuthStore();
+    const pathname = usePathname();
+    const { user, hasHydrated, setAuth, logout } = useAuthStore();
+    const queryClient = useQueryClient();
     const [checking, setChecking] = useState(true);
 
     useEffect(() => {
         if (!hasHydrated) return;
-
-        const token = getAccessToken();
-        if (!token) {
-            logout();
-            router.replace("/auth/sign-in");
-            return;
-        }
-
-        if (user) {
-            setChecking(false);
-            return;
-        }
 
         let cancelled = false;
         authApi
             .getMe()
             .then((res) => {
                 if (!cancelled) {
-                    setUser(res.data);
+                    if (useAuthStore.getState().projectId !== projectId) {
+                        queryClient.clear();
+                    }
+                    setAuth(res.data, projectId);
                     setChecking(false);
                 }
             })
             .catch(() => {
                 if (!cancelled) {
+                    queryClient.clear();
                     logout();
                     router.replace("/auth/sign-in");
                 }
@@ -46,9 +51,29 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         return () => {
             cancelled = true;
         };
-    }, [hasHydrated, user, router, setUser, logout]);
+    }, [hasHydrated, projectId, router, setAuth, logout, queryClient]);
 
-    if (!hasHydrated || checking) {
+    useEffect(() => {
+        if (checking || !user) return;
+        const matchedModule = getModuleForPath(pathname);
+        const isPublicAdminRoute = pathname === "/admin/forbidden";
+        const isAllowed =
+            isPublicAdminRoute ||
+            (!!matchedModule &&
+                canAccessModule(projectId, matchedModule, user.permissions));
+        if (pathname.startsWith("/admin") && !isAllowed) {
+            router.replace("/admin/forbidden");
+        }
+    }, [checking, pathname, projectId, router, user]);
+
+    const matchedModule = getModuleForPath(pathname);
+    const isPublicAdminRoute = pathname === "/admin/forbidden";
+    const isAllowed =
+        isPublicAdminRoute ||
+        (!!matchedModule &&
+            !!user &&
+            canAccessModule(projectId, matchedModule, user.permissions));
+    if (!hasHydrated || checking || (pathname.startsWith("/admin") && !isAllowed)) {
         return (
             <div className="flex min-h-screen items-center justify-center bg-slate-50">
                 <div className="flex flex-col items-center gap-3">
