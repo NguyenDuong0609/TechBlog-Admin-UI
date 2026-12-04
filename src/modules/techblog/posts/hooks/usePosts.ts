@@ -5,7 +5,7 @@ import {
     type CreatePostPayload,
     type QueryPostsParams,
     type UpdatePostPayload,
-} from "@/lib/api/posts.api";
+} from "@/modules/techblog/posts/api";
 import { useAuthStore } from "@/store/auth.store";
 import {
     getUserRoleName,

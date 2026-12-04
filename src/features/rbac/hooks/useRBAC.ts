@@ -6,7 +6,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Role, Toast, RoleFormData, PermissionChange, User as RbacUser, ActivityLog, PermissionGroup } from "../types";
 import { rbacApi } from "@/lib/api/rbac.api";
-import { usersApi } from "@/lib/api/users.api";
+import { usersApi } from "@/modules/techblog/users/api";
 import { getUserFullName, getUserRoleName, type UserRoleName } from "@/types/api";
 
 let toastCounter = 0;

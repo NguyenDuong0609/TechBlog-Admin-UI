@@ -6,7 +6,7 @@ import { Card, CardBody, Button, Input, Avatar, Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { User, Save, Loader2, CheckCircle2, AlertCircle, Upload } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
-import { usersApi } from "@/lib/api/users.api";
+import { usersApi } from "@/modules/techblog/users/api";
 import { mediaApi } from "@/lib/api/media.api";
 import { toast } from "@/lib/toast";
 import { getUserFullName, getUserRoleName } from "@/types/api";

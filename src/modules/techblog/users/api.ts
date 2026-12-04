@@ -1,4 +1,4 @@
-import http, { ApiResponse } from "./http";
+import http, { ApiResponse } from "@/lib/api/http";
 import type { FindAllResponse, User, UserRoleName } from "@/types/api";
 
 export interface QueryUsersParams {

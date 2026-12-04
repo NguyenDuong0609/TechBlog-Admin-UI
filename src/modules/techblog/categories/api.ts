@@ -1,4 +1,4 @@
-import http, { ApiResponse } from "./http";
+import http, { ApiResponse } from "@/lib/api/http";
 import type { Category, FindAllResponse } from "@/types/api";
 
 export interface CreateCategoryPayload {

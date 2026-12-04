@@ -5,7 +5,7 @@ import {
     type CreateUserPayload,
     type QueryUsersParams,
     type UpdateUserPayload,
-} from "@/lib/api/users.api";
+} from "@/modules/techblog/users/api";
 import { useAuthStore } from "@/store/auth.store";
 import { getUserRoleName, type FindAllResponse, type User, type UserRoleName } from "@/types/api";
 import { toast } from "@/lib/toast";

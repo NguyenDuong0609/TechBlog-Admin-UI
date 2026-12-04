@@ -4,7 +4,7 @@ import {
     categoriesApi,
     type CreateCategoryPayload,
     type UpdateCategoryPayload,
-} from "@/lib/api/categories.api";
+} from "@/modules/techblog/categories/api";
 import type { Category } from "@/types/api";
 import { toast } from "@/lib/toast";
 
