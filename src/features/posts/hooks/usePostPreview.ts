@@ -4,8 +4,6 @@ import { useCallback, useState } from "react";
 import { previewPostAction } from "@/app/admin/actions/preview-post";
 import { extractTipTapPlainText, type TipTapDoc } from "@/lib/editor-extensions";
 import type { TocItem } from "@/lib/render-post";
-import { getAccessToken } from "@/lib/api/http";
-import { authApi } from "@/lib/api/auth.api";
 import { toast } from "@/lib/toast";
 
 export function usePostPreview() {
@@ -32,13 +30,9 @@ export function usePostPreview() {
         setIsLoading(true);
 
         try {
-            // Ensure access token is valid & refreshed if expired before calling Server Action
-            await authApi.getMe();
-            const accessToken = getAccessToken() || undefined;
             const res = await previewPostAction({
                 title,
                 contentJson: JSON.stringify(content),
-                accessToken,
             });
             setHtml(res.html);
             setToc(res.toc);

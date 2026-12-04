@@ -1,26 +1,17 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { getSession, setSession } from "@/lib/session";
+import { fetchProjectUser } from "@/lib/project-auth";
 import { renderPost, type TocItem } from "@/lib/render-post";
 import { extractTipTapPlainText, type TipTapDoc } from "@/lib/editor-extensions";
 
 const MAX_PREVIEW_BYTES = 2 * 1024 * 1024; // 2MB
 const ALLOWED_ROLES = new Set(["admin", "author", "teamleader"]);
 
-const CANDIDATE_API_BASES = [
-    process.env.API_INTERNAL_URL,
-    process.env.BACKEND_API_URL,
-    "http://host.docker.internal:3000",
-    process.env.NEXT_PUBLIC_API_URL,
-]
-    .filter((v): v is string => Boolean(v))
-    .map((v) => v.replace(/\/+$/, ""));
-
 export interface PreviewPostInput {
     title: string;
     content?: TipTapDoc;
     contentJson?: string;
-    accessToken?: string;
 }
 
 export interface PreviewPostResult {
@@ -28,50 +19,29 @@ export interface PreviewPostResult {
     toc: TocItem[];
 }
 
-async function verifyAdminAccess(clientToken?: string): Promise<boolean> {
-    const cookieStore = await cookies();
-    const token =
-        cookieStore.get("techblog_access_token")?.value ||
-        cookieStore.get("access_token")?.value ||
-        clientToken;
+async function verifyAdminAccess(): Promise<boolean> {
+    const session = await getSession();
+    if (!session) return false;
 
-    if (!token) return false;
-
-    const urls = Array.from(new Set(CANDIDATE_API_BASES.map((base) => `${base}/users/me`)));
-
-    for (const url of urls) {
-        try {
-            const res = await fetch(url, {
-                headers: { Authorization: `Bearer ${token}` },
-                cache: "no-store",
-            });
-            if (!res.ok) {
-                console.warn(`[previewPostAction] ${url} returned ${res.status}`);
-                continue;
-            }
-            const json = await res.json();
-            const user = json?.data ?? json;
-            const roleName = String(
-                typeof user?.role === "string"
-                    ? user.role
-                    : user?.role?.role || user?.role?.name || ""
-            ).toLowerCase();
-            if (ALLOWED_ROLES.has(roleName)) {
-                return true;
-            }
-            console.warn(`[previewPostAction] Role "${roleName}" not in ALLOWED_ROLES`);
-            return false;
-        } catch {
-            // Try fallback URL
-        }
+    const result = await fetchProjectUser(session);
+    if (!result.user || !result.session) return false;
+    if (result.session.accessToken !== session.accessToken) {
+        await setSession(result.session);
     }
-    return false;
+
+    const role = result.user.role;
+    const roleName = String(
+        typeof role === "string" ? role : role && typeof role === "object"
+            ? (role as Record<string, unknown>).role ?? (role as Record<string, unknown>).name ?? ""
+            : "",
+    ).toLowerCase();
+    return ALLOWED_ROLES.has(roleName);
 }
 
 export async function previewPostAction(
     input: PreviewPostInput
 ): Promise<PreviewPostResult> {
-    const isAuthorized = await verifyAdminAccess(input.accessToken);
+    const isAuthorized = await verifyAdminAccess();
     if (!isAuthorized) {
         throw new Error("Bạn không có quyền Admin/Author để xem trước bài viết.");
     }

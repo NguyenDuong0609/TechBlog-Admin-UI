@@ -1,20 +1,22 @@
-import http, { ApiResponse, getRefreshToken } from "./http";
+import http, { ApiResponse } from "./http";
+import type { ProjectId } from "@/modules/project-modules";
 import type { User } from "@/types/api";
 
-export interface AuthTokens {
-    access_token: string;
-    refresh_token: string;
+export interface AuthResult {
+    ok?: boolean;
     requiresTwoFactor?: boolean;
     challengeToken?: string;
 }
 
 export interface SignInPayload {
+    projectId: ProjectId;
     email: string;
     password: string;
     twoFactorCode?: string;
 }
 
 export interface SignUpPayload {
+    projectId: ProjectId;
     first_name: string;
     last_name: string;
     email: string;
@@ -23,35 +25,40 @@ export interface SignUpPayload {
 }
 
 export const authApi = {
-    signIn: async (payload: SignInPayload): Promise<ApiResponse<AuthTokens>> => {
-        return http.post("/auth/sign-in", payload);
+    signIn: async (payload: SignInPayload): Promise<ApiResponse<AuthResult>> => {
+        return http.post("/auth/login", payload);
     },
 
-    signUp: async (payload: SignUpPayload): Promise<ApiResponse<AuthTokens>> => {
+    signUp: async (payload: SignUpPayload): Promise<ApiResponse<AuthResult>> => {
         return http.post("/auth/sign-up", payload);
     },
 
     getMe: async (): Promise<ApiResponse<User>> => {
-        return http.get("/users/me");
+        return http.get("/auth/me");
     },
 
     logout: async (): Promise<ApiResponse<{ message: string }>> => {
-        const refreshToken = getRefreshToken();
-        return http.post(
-            "/auth/logout",
-            {},
-            refreshToken
-                ? { headers: { Authorization: `Bearer ${refreshToken}` } }
-                : undefined
-        );
+        return http.post("/auth/logout");
     },
 
-    requestPasswordReset: async (email: string): Promise<ApiResponse<{ message: string }>> => {
-        return http.post("/auth/password-reset/request", { email });
+    requestPasswordReset: async (
+        projectId: ProjectId,
+        email: string,
+    ): Promise<ApiResponse<{ message: string }>> => {
+        return http.post("/auth/password-reset", { projectId, action: "request", email });
     },
 
-    confirmPasswordReset: async (token: string, password: string): Promise<ApiResponse<{ message: string }>> => {
-        return http.post("/auth/password-reset/confirm", { token, password });
+    confirmPasswordReset: async (
+        projectId: ProjectId,
+        token: string,
+        password: string,
+    ): Promise<ApiResponse<{ message: string }>> => {
+        return http.post("/auth/password-reset", {
+            projectId,
+            action: "confirm",
+            token,
+            password,
+        });
     },
 };
 
