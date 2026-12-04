@@ -42,18 +42,24 @@ export function getProject(id: unknown): (typeof PROJECTS)[ProjectId] {
 export const PROJECT_AUTH_ADAPTERS = {
   techblog: {
     loginPath: "/auth/sign-in",
+    signUpPath: "/auth/sign-up",
     refreshPath: "/auth/refresh",
     logoutPath: "/auth/logout",
     currentUserPath: "/users/me",
+    passwordResetRequestPath: "/auth/password-reset/request",
+    passwordResetConfirmPath: "/auth/password-reset/confirm",
     mapLoginResponse: mapTechBlogTokens,
     mapRefreshResponse: mapTechBlogTokens,
     mapUserResponse: mapTechBlogUser,
   },
   furniture: {
     loginPath: "/auth/login",
+    signUpPath: "/auth/register",
     refreshPath: "/auth/refresh",
     logoutPath: "/auth/logout",
     currentUserPath: "/auth/me",
+    passwordResetRequestPath: "/auth/password-reset/request",
+    passwordResetConfirmPath: "/auth/password-reset/confirm",
     mapLoginResponse: mapFurnitureTokens,
     mapRefreshResponse: mapFurnitureTokens,
     mapUserResponse: mapFurnitureUser,
@@ -75,9 +81,12 @@ export interface ProjectUser {
 
 interface ProjectAuthAdapter {
   loginPath: string;
+  signUpPath: string;
   refreshPath: string;
   logoutPath: string;
   currentUserPath: string;
+  passwordResetRequestPath: string;
+  passwordResetConfirmPath: string;
   mapLoginResponse(payload: unknown): AuthTokens | null;
   mapRefreshResponse(payload: unknown): AuthTokens | null;
   mapUserResponse(payload: unknown): ProjectUser | null;

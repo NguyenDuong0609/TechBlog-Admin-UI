@@ -86,11 +86,12 @@ export async function POST(request: Request) {
   const data = unwrapResponse(upstreamBody.json);
   if (isRecord(data) && data.requiresTwoFactor === true) {
     return NextResponse.json({
-      ok: false,
-      requiresTwoFactor: true,
-      ...(typeof data.challengeToken === "string"
-        ? { challengeToken: data.challengeToken }
-        : {}),
+      data: {
+        requiresTwoFactor: true,
+        ...(typeof data.challengeToken === "string"
+            ? { challengeToken: data.challengeToken }
+            : {}),
+      },
     });
   }
 
@@ -107,7 +108,7 @@ export async function POST(request: Request) {
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ data: { ok: true } });
 }
 
 async function readResponseBody(response: Response): Promise<{
