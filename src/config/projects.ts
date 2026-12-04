@@ -1,28 +1,43 @@
 import "server-only";
-import { PROJECT_MODULES, type ProjectId } from "@/modules/project-modules";
-export type { ProjectId } from "@/modules/project-modules";
+import {
+  getDefaultProjectModules,
+  getEligibleProjectModules,
+  getModulePermission,
+  getModuleFromPath as getModuleKeyFromPath,
+} from "@/config/modules.meta";
 
-export interface ProjectConfig {
+export type ProjectId = "techblog" | "furniture";
+
+export interface ProjectDefinition {
   id: ProjectId;
   name: string;
-  apiUrl: string;
+  home: string;
   modules: readonly string[];
+}
+
+export interface ProjectConfig extends ProjectDefinition {
+  apiUrl: string;
 }
 
 export const PROJECTS = {
   techblog: {
     id: "techblog",
     name: "TechBlog",
-    apiUrl: process.env.TECHBLOG_API_URL || "http://localhost:3000",
-    modules: PROJECT_MODULES.techblog,
+    home: "/admin/dashboard",
+    modules: getDefaultProjectModules("techblog"),
   },
   furniture: {
     id: "furniture",
     name: "Furniture",
-    apiUrl: process.env.FURNITURE_API_URL || "http://localhost:3002",
-    modules: PROJECT_MODULES.furniture,
+    home: "/admin/products",
+    modules: getDefaultProjectModules("furniture"),
   },
-} satisfies Record<ProjectId, ProjectConfig>;
+} satisfies Record<ProjectId, ProjectDefinition>;
+
+export const PROJECT_LIST = Object.values(PROJECTS).map(
+  ({ id, name, home }) => ({ id, name, home }),
+);
+export const DEFAULT_PROJECT_ID: ProjectId = "techblog";
 
 export function isProjectId(value: unknown): value is ProjectId {
   return (
@@ -31,12 +46,50 @@ export function isProjectId(value: unknown): value is ProjectId {
   );
 }
 
-export function getProject(id: unknown): (typeof PROJECTS)[ProjectId] {
+export function getProject(id: unknown): ProjectConfig {
   if (!isProjectId(id)) {
     throw new Error(`Unknown project: ${String(id)}`);
   }
 
-  return PROJECTS[id];
+  return {
+    ...PROJECTS[id],
+    apiUrl: getProjectApiUrl(id),
+  };
+}
+
+export function getProjectApiUrl(projectId: ProjectId): string {
+  if (projectId === "techblog") {
+    return (
+      process.env.TECHBLOG_API_URL ||
+      process.env.API_INTERNAL_URL ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      "http://localhost:3000"
+    );
+  }
+  return process.env.FURNITURE_API_URL || "http://localhost:3002";
+}
+
+export function getProjectHome(
+  projectId: ProjectId,
+  modules: readonly string[],
+): string | null {
+  const projectHomeModule = getModuleKeyFromPath(PROJECTS[projectId].home);
+  if (projectHomeModule && modules.includes(projectHomeModule)) {
+    return PROJECTS[projectId].home;
+  }
+  const firstModule = modules[0];
+  return firstModule ? `/admin/${firstModule}` : null;
+}
+
+export function getModuleFromPath(pathname: string): string | null {
+  return getModuleKeyFromPath(pathname);
+}
+
+export function getAdminModulePermissions(projectId: ProjectId): string[] {
+  return getEligibleProjectModules(projectId).flatMap((key) => {
+    const permission = getModulePermission(key);
+    return permission ? [permission] : [];
+  });
 }
 
 export const PROJECT_AUTH_ADAPTERS = {
@@ -92,37 +145,6 @@ interface ProjectAuthAdapter {
   mapUserResponse(payload: unknown): ProjectUser | null;
 }
 
-const ADMIN_MODULE_PERMISSIONS: Record<ProjectId, readonly string[]> = {
-  techblog: [
-    "dashboard:read",
-    "posts:read",
-    "series:read",
-    "categories:read",
-    "tags:read",
-    "comments:read",
-    "content-sources:read",
-    "flash-cards:read",
-    "topics:read",
-    "analytics:read",
-    "content-quality:read",
-    "seo:read",
-    "users:read",
-    "notifications:read",
-    "profile:read",
-    "settings:read",
-    "system-settings:read",
-    "rbac:read",
-    "audit:read",
-  ],
-  furniture: [
-    "dashboard:read",
-    "products:read",
-    "orders:read",
-    "reports:read",
-    "customers:read",
-  ],
-};
-
 function unwrapResponse(payload: unknown): unknown {
   if (!isRecord(payload)) return payload;
   return "data" in payload ? payload.data : payload;
@@ -160,15 +182,13 @@ function mapTechBlogUser(payload: unknown): ProjectUser | null {
     return null;
   }
 
-  const permissions = getPermissions(data);
-  const role = data.role;
   return mapUserWithAdminModules(
     "techblog",
     data,
     data.id,
     data.email,
-    role,
-    permissions,
+    data.role,
+    getPermissions(data),
   );
 }
 
@@ -203,7 +223,7 @@ function mapUserWithAdminModules(
   const resolvedPermissions =
     roleName(role) === "admin"
       ? Array.from(
-          new Set([...permissions, ...ADMIN_MODULE_PERMISSIONS[projectId]]),
+          new Set([...permissions, ...getAdminModulePermissions(projectId)]),
         )
       : permissions;
   return {

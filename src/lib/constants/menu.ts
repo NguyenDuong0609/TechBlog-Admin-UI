@@ -1,122 +1,92 @@
 import {
-    LayoutDashboard,
-    FileText,
-    FolderOpen,
-    Tags,
-    Users,
-    User,
-    Settings,
-    BarChart3,
-    Award,
-    SlidersHorizontal,
-    Globe,
-    ShieldCheck,
-    MessageSquare,
-    Layers,
-    type LucideIcon,
-} from "lucide-react";
+  getDefaultProjectModules,
+  getModuleDef,
+  getModulePermission,
+  MODULE_CATALOG,
+  MODULE_GROUPS,
+} from "@/config/modules.meta";
+import type { ProjectId } from "@/config/projects";
+import { getModuleIcon } from "@/config/module-icons";
 
 export interface MenuItem {
-    label: string;
-    icon: LucideIcon;
-    href: string;
-    badge?: string | number;
-    children?: MenuItem[];
+  key: string;
+  label: string;
+  icon: ReturnType<typeof getModuleIcon>;
+  href: string;
+  group: string;
+  order: number;
+  badge?: string | number;
+  children?: MenuItem[];
 }
 
-export const adminMenuGroups = [
-    {
-        title: "Main",
-        items: [
-            {
-                label: "Dashboard",
-                icon: LayoutDashboard,
-                href: "/admin/dashboard",
-            },
-        ],
-    },
-    {
-        title: "Publishing",
-        items: [
-            {
-                label: "Posts",
-                icon: FileText,
-                href: "/admin/posts",
-            },
-            {
-                label: "Series",
-                icon: Layers,
-                href: "/admin/series",
-            },
-            {
-                label: "Categories",
-                icon: FolderOpen,
-                href: "/admin/categories",
-            },
-            {
-                label: "Tags",
-                icon: Tags,
-                href: "/admin/tags",
-            },
-            {
-                label: "Comments",
-                icon: MessageSquare,
-                href: "/admin/comments",
-            },
-        ],
-    },
-    {
-        title: "Insights",
-        items: [
-            {
-                label: "Analytics",
-                icon: BarChart3,
-                href: "/admin/analytics",
-            },
-            {
-                label: "Content Quality",
-                icon: Award,
-                href: "/admin/content-quality",
-            },
-            {
-                label: "SEO Audit",
-                icon: Globe,
-                href: "/admin/seo",
-            },
-        ],
-    },
-    {
-        title: "Platform",
-        items: [
-            {
-                label: "Users",
-                icon: Users,
-                href: "/admin/users",
-            },
-            {
-                label: "Profile",
-                icon: User,
-                href: "/admin/profile",
-            },
-            {
-                label: "Settings",
-                icon: Settings,
-                href: "/admin/settings",
-            },
-            {
-                label: "System",
-                icon: SlidersHorizontal,
-                href: "/admin/system-settings",
-            },
-            {
-                label: "Access Control",
-                icon: ShieldCheck,
-                href: "/admin/rbac",
-            },
-        ],
-    },
-];
+export interface MenuGroup {
+  title: string;
+  items: MenuItem[];
+}
 
-export const adminMenu = adminMenuGroups.flatMap((g) => g.items);
+export function buildMenuGroups(
+  modules: readonly string[],
+  permissions?: readonly string[],
+): MenuGroup[] {
+  const enabledModules = new Set(modules);
+  const items = Object.keys(MODULE_CATALOG)
+    .flatMap((key) => {
+      const definition = getModuleDef(key);
+      if (!definition || !enabledModules.has(key) || definition.menu === false) {
+        return [];
+      }
+      const permission = getModulePermission(key);
+      if (
+        permissions !== undefined &&
+        permission !== null &&
+        !permissions.includes("*") &&
+        !permissions.includes(permission)
+      ) {
+        return [];
+      }
+      return [
+        {
+          groupOrder: MODULE_GROUPS[definition.group].order,
+          item: {
+            key,
+            label: definition.label,
+            icon: getModuleIcon(key),
+            href: `/admin/${key}`,
+            group: MODULE_GROUPS[definition.group].title,
+            order: definition.order,
+          },
+        },
+      ];
+    })
+    .sort(
+      (left, right) =>
+        left.groupOrder - right.groupOrder ||
+        left.item.order - right.item.order ||
+        left.item.key.localeCompare(right.item.key),
+    );
+  const groups = new Map<string, MenuItem[]>();
 
-export type { LucideIcon };
+  for (const { item } of items) {
+    const groupItems = groups.get(item.group) ?? [];
+    groupItems.push(item);
+    groups.set(item.group, groupItems);
+  }
+
+  return Array.from(groups, ([title, groupItems]) => ({
+    title,
+    items: groupItems,
+  }));
+}
+
+export function getMenuGroupsForProject(
+  projectId: ProjectId,
+  permissions: readonly string[] = ["*"],
+): MenuGroup[] {
+  return buildMenuGroups(getDefaultProjectModules(projectId), permissions);
+}
+
+export const adminMenuGroups = getMenuGroupsForProject("techblog");
+export const furnitureMenuGroups = getMenuGroupsForProject("furniture");
+export const adminMenu = adminMenuGroups.flatMap((group) => group.items);
+
+export type { LucideIcon } from "lucide-react";

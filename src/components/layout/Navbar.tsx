@@ -11,6 +11,7 @@ import { useSidebar } from "@/hooks/useSidebar";
 import { Avatar, Dropdown, Input } from "@/components/ui";
 import { useAuthStore } from "@/store/auth.store";
 import { authApi } from "@/lib/api/auth.api";
+import { projectSessionApi } from "@/lib/api/project-session.api";
 import { dashboardApi } from "@/lib/api/dashboard.api";
 import { getUserFullName, getUserRoleName } from "@/types/api";
 import {
@@ -74,9 +75,10 @@ function UserDropdown() {
     const handleSignOut = async () => {
         try {
             await authApi.logout();
-        } catch {
-            // Ignore errors on sign out
+        } catch (error) {
+            console.error("Unable to notify the project API about logout", error);
         } finally {
+            await projectSessionApi.clear();
             queryClient.clear();
             logout();
             router.replace("/auth/sign-in");
@@ -150,7 +152,7 @@ function SearchInput() {
  */
 export function Navbar() {
     const { toggleOpen } = useSidebar();
-    const projectId = useAuthStore((state) => state.projectId);
+    const { projectId, modules } = useAuthStore();
     const projectName = projectId === "furniture" ? "Furniture" : "TechBlog";
 
     return (
@@ -187,7 +189,7 @@ export function Navbar() {
                         <SystemHealthIndicator />
                     </div>
 
-                    {projectId === "techblog" && <NotificationBell />}
+                    {modules.includes("notifications") && <NotificationBell />}
 
                     <div className="w-px h-8 bg-slate-200 mx-2 hidden sm:block" />
 

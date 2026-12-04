@@ -5,7 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/hooks/useSidebar";
-import { getMenu, type AdminModule } from "@/modules/registry";
+import {
+    buildMenuGroups,
+    type MenuItem as AdminModule,
+} from "@/lib/constants/menu";
 import { useAuthStore } from "@/store/auth.store";
 import {
     ChevronLeft,
@@ -20,10 +23,18 @@ import { sidebarVariants, transition } from "@/motion/variants";
 /**
  * Logo component for the sidebar
  */
-function Logo({ collapsed, projectName }: { collapsed: boolean; projectName: string }) {
+function Logo({
+    collapsed,
+    projectName,
+    home,
+}: {
+    collapsed: boolean;
+    projectName: string;
+    home: string;
+}) {
     return (
         <Link
-            href="/admin/dashboard"
+            href={home}
             className={cn(
                 "flex items-center mx-4 my-6 overflow-hidden",
                 "transition-all duration-300"
@@ -158,9 +169,10 @@ export function Sidebar() {
     const pathname = usePathname();
     const { isCollapsed, isOpen, toggleCollapse, setOpen } = useSidebar();
     const { isReviewMode, toggleReviewMode } = useReviewMode();
-    const { user, projectId } = useAuthStore();
-    const menuGroups = projectId ? getMenu(projectId, user?.permissions) : [];
+    const { user, projectId, modules, home } = useAuthStore();
+    const menuGroups = buildMenuGroups(modules, user?.permissions);
     const projectName = projectId === "furniture" ? "Furniture" : "TechBlog";
+    const homePath = home ?? (projectId === "furniture" ? "/admin/products" : "/admin/dashboard");
 
     return (
         <>
@@ -216,7 +228,7 @@ export function Sidebar() {
                 )}>
                     {/* Header */}
                     <div className="flex items-center justify-between">
-                        <Logo collapsed={isCollapsed} projectName={projectName} />
+                        <Logo collapsed={isCollapsed} projectName={projectName} home={homePath} />
                     </div>
 
                     {/* Navigation */}
