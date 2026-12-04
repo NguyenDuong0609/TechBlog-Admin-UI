@@ -1,3 +1,4 @@
+import { projectQueryKey } from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
     tagsApi,
@@ -12,7 +13,7 @@ const getErrorMessage = (err: unknown, fallback: string) =>
 
 export function useTagList() {
     return useQuery<Tag[]>({
-        queryKey: ["tags"],
+        queryKey: projectQueryKey(["tags"]),
         queryFn: async () => {
             const response = await tagsApi.getAll();
             return response.data?.items || [];
@@ -22,7 +23,7 @@ export function useTagList() {
 
 export function useTagDetail(id: string) {
     return useQuery<Tag>({
-        queryKey: ["tags", id],
+        queryKey: projectQueryKey(["tags", id]),
         queryFn: async () => {
             const response = await tagsApi.getById(id);
             return response.data;
@@ -39,8 +40,8 @@ export function useCreateTag() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["tags"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["tags"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Tag created");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to create tag")),
@@ -55,9 +56,9 @@ export function useUpdateTag() {
             return response.data;
         },
         onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ["tags"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["tags"]) });
             if (data?.id) {
-                queryClient.invalidateQueries({ queryKey: ["tags", data.id] });
+                queryClient.invalidateQueries({ queryKey: projectQueryKey(["tags", data.id]) });
             }
             toast.success("Tag updated");
         },
@@ -72,8 +73,8 @@ export function useDeleteTag() {
             await tagsApi.delete(id);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["tags"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["tags"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Tag deleted");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to delete tag")),

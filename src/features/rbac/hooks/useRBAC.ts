@@ -1,5 +1,7 @@
 "use client";
 
+
+import { projectQueryKey } from "@/lib/query-keys";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Role, Toast, RoleFormData, PermissionChange, User as RbacUser, ActivityLog, PermissionGroup } from "../types";
@@ -24,22 +26,22 @@ export function useRBAC() {
     const queryClient = useQueryClient();
 
     const { data: permissionsList = [] } = useQuery({
-        queryKey: ["rbac", "permissions"],
+        queryKey: projectQueryKey(["rbac", "permissions"]),
         queryFn: async () => (await rbacApi.getPermissions()).data || [],
     });
 
     const { data: rawRoles = [] } = useQuery({
-        queryKey: ["rbac", "roles"],
+        queryKey: projectQueryKey(["rbac", "roles"]),
         queryFn: async () => (await rbacApi.getRolePermissions()).data || [],
     });
 
     const { data: rawUsers = [] } = useQuery({
-        queryKey: ["rbac", "users"],
+        queryKey: projectQueryKey(["rbac", "users"]),
         queryFn: async () => (await usersApi.getAll({ limit: 100 })).data?.items || [],
     });
 
     const { data: rawAuditEvents = [] } = useQuery({
-        queryKey: ["rbac", "audit"],
+        queryKey: projectQueryKey(["rbac", "audit"]),
         queryFn: async () => {
             const res = await rbacApi.getAuditEvents({ eventType: "security", limit: 50 });
             const d = res.data;
@@ -249,7 +251,7 @@ export function useRBAC() {
                 .filter(([, enabled]) => enabled)
                 .map(([code]) => code);
             await rbacApi.replaceRolePermissions(activeRole.id, enabledCodes);
-            await queryClient.invalidateQueries({ queryKey: ["rbac"] });
+            await queryClient.invalidateQueries({ queryKey: projectQueryKey(["rbac"]) });
             addToast("success", "Permissions saved", `Updated permissions for ${activeRole.name}`);
         } catch (err: unknown) {
             addToast("error", "Save failed", err instanceof Error ? err.message : "Failed to save permissions");
@@ -290,7 +292,7 @@ export function useRBAC() {
                 if (created?.id && enabledCodes.length > 0) {
                     await rbacApi.replaceRolePermissions(created.id, enabledCodes);
                 }
-                await queryClient.invalidateQueries({ queryKey: ["rbac"] });
+                await queryClient.invalidateQueries({ queryKey: projectQueryKey(["rbac"]) });
                 if (created?.id) setSelectedRoleId(created.id);
                 addToast("success", "Role created", `Created role "${data.name}"`);
             } catch (err: unknown) {
@@ -308,7 +310,7 @@ export function useRBAC() {
                     name: data.name,
                     description: data.description,
                 });
-                await queryClient.invalidateQueries({ queryKey: ["rbac"] });
+                await queryClient.invalidateQueries({ queryKey: projectQueryKey(["rbac"]) });
                 addToast("success", "Role updated", `Updated role "${data.name}"`);
             } catch (err: unknown) {
                 addToast("error", "Update failed", err instanceof Error ? err.message : "Failed to update role");
@@ -322,7 +324,7 @@ export function useRBAC() {
         setIsDeleting(true);
         try {
             await rbacApi.deleteRole(deletingRoleId);
-            await queryClient.invalidateQueries({ queryKey: ["rbac"] });
+            await queryClient.invalidateQueries({ queryKey: projectQueryKey(["rbac"]) });
             setIsDeleteModalOpen(false);
             setDeletingRoleId(null);
             addToast("success", "Role deleted");
@@ -340,8 +342,8 @@ export function useRBAC() {
                 await Promise.all(
                     userIds.map((id) => usersApi.updateRole(id, activeRole.name as UserRoleName))
                 );
-                await queryClient.invalidateQueries({ queryKey: ["rbac"] });
-                await queryClient.invalidateQueries({ queryKey: ["users"] });
+                await queryClient.invalidateQueries({ queryKey: projectQueryKey(["rbac"]) });
+                await queryClient.invalidateQueries({ queryKey: projectQueryKey(["users"]) });
                 addToast("success", "Users assigned", `${userIds.length} user(s) assigned to ${activeRole.name}`);
             } catch (err: unknown) {
                 addToast("error", "Assignment failed", err instanceof Error ? err.message : "Failed to assign users");

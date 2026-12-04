@@ -1,5 +1,7 @@
 "use client";
 
+
+import { projectQueryKey } from "@/lib/query-keys";
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
@@ -12,7 +14,7 @@ import type { SettingItem } from "@/types/api";
 export default function SettingsPage() {
     const queryClient = useQueryClient();
     const { data: settings = [], isLoading, error } = useQuery<SettingItem[]>({
-        queryKey: ["settings"],
+        queryKey: projectQueryKey(["settings"]),
         queryFn: async () => (await settingsApi.getAll()).data || [],
     });
 
@@ -53,7 +55,7 @@ export default function SettingsPage() {
                 description: item.description,
                 isPublic: item.isPublic,
             });
-            await queryClient.invalidateQueries({ queryKey: ["settings"] });
+            await queryClient.invalidateQueries({ queryKey: projectQueryKey(["settings"]) });
             setFeedback({ type: "success", text: `Saved setting "${item.key}"` });
             toast.success(`Saved setting "${item.key}"`);
         } catch (err: unknown) {
@@ -78,7 +80,7 @@ export default function SettingsPage() {
                 description: newSetting.description.trim() || undefined,
                 isPublic: newSetting.isPublic,
             });
-            await queryClient.invalidateQueries({ queryKey: ["settings"] });
+            await queryClient.invalidateQueries({ queryKey: projectQueryKey(["settings"]) });
             setIsCreateOpen(false);
             setNewSetting({ key: "", value: "", description: "", isPublic: true });
             setFeedback({ type: "success", text: "Setting created/updated." });

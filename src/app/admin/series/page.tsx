@@ -1,5 +1,7 @@
 "use client";
 
+
+import { projectQueryKey } from "@/lib/query-keys";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
@@ -15,7 +17,7 @@ import type { Series } from "@/types/api";
 export default function SeriesPage() {
     const queryClient = useQueryClient();
     const { data, isLoading, error } = useQuery({
-        queryKey: ["series"],
+        queryKey: projectQueryKey(["series"]),
         queryFn: async () => (await seriesApi.getAll()).data,
     });
 
@@ -24,7 +26,7 @@ export default function SeriesPage() {
     const createMutation = useMutation({
         mutationFn: seriesApi.create,
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["series"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["series"]) });
             toast.success("Series created");
         },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to create series"),
@@ -33,7 +35,7 @@ export default function SeriesPage() {
         mutationFn: ({ id, payload }: { id: string; payload: { title?: string; description?: string } }) =>
             seriesApi.update(id, payload),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["series"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["series"]) });
             toast.success("Series updated");
         },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to update series"),
@@ -41,7 +43,7 @@ export default function SeriesPage() {
     const deleteMutation = useMutation({
         mutationFn: seriesApi.delete,
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["series"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["series"]) });
             toast.success("Series deleted");
         },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to delete series"),

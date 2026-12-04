@@ -1,3 +1,4 @@
+import { projectQueryKey } from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import {
     postsApi,
@@ -24,7 +25,7 @@ export function usePostList(params?: QueryPostsParams) {
     const isAdmin = roleName === "Admin";
 
     return useQuery<Post[]>({
-        queryKey: ["posts", isAdmin ? "admin" : "my", params],
+        queryKey: projectQueryKey(["posts", isAdmin ? "admin" : "my", params]),
         queryFn: async () => {
             const response = isAdmin
                 ? await postsApi.getAllAdmin(params)
@@ -41,7 +42,7 @@ export function usePaginatedPostList(params?: QueryPostsParams, enabled = true) 
     const isAdmin = roleName === "Admin";
 
     return useQuery<FindAllResponse<Post>>({
-        queryKey: ["posts", "paginated", isAdmin ? "admin" : "my", params],
+        queryKey: projectQueryKey(["posts", "paginated", isAdmin ? "admin" : "my", params]),
         queryFn: async () => {
             const response = isAdmin
                 ? await postsApi.getAllAdmin(params)
@@ -59,7 +60,7 @@ export function usePostDetail(id: string) {
     const isAdmin = roleName === "Admin";
 
     return useQuery<Post>({
-        queryKey: ["posts", id],
+        queryKey: projectQueryKey(["posts", id]),
         queryFn: async () => {
             try {
                 const response = await postsApi.getById(id);
@@ -90,8 +91,8 @@ export function useCreatePost() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Post created successfully");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to create post")),
@@ -106,11 +107,11 @@ export function useUpdatePost() {
             return response.data;
         },
         onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
             if (data?.id) {
-                queryClient.invalidateQueries({ queryKey: ["posts", data.id] });
+                queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts", data.id]) });
             }
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             if (data?.withdrawnFromReview) {
                 toast.info("Post updated and withdrawn to DRAFT for re-review");
             } else {
@@ -128,8 +129,8 @@ export function useDeletePost() {
             await postsApi.delete(id);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Post deleted");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to delete post")),
@@ -144,8 +145,8 @@ export function useSubmitPost() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Post submitted for review");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to submit post")),
@@ -160,8 +161,8 @@ export function usePublishPost() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Post published");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to publish post")),
@@ -176,8 +177,8 @@ export function useArchivePost() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Post archived");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to archive post")),
@@ -192,8 +193,8 @@ export function useApprovePost() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Post approved & published");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to approve post")),
@@ -208,8 +209,8 @@ export function useRejectPost() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.info("Post rejected and returned to author");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to reject post")),
@@ -218,7 +219,7 @@ export function useRejectPost() {
 
 export function usePendingPostCount(enabled = true) {
     return useQuery<{ count: number }>({
-        queryKey: ["posts", "pending-count"],
+        queryKey: projectQueryKey(["posts", "pending-count"]),
         queryFn: async () => {
             const response = await postsApi.getPendingCount();
             return response.data || { count: 0 };
@@ -230,7 +231,7 @@ export function usePendingPostCount(enabled = true) {
 
 export function useModerationLogs(id: string) {
     return useQuery<PostModerationLog[]>({
-        queryKey: ["posts", id, "moderation-logs"],
+        queryKey: projectQueryKey(["posts", id, "moderation-logs"]),
         queryFn: async () => {
             const response = await postsApi.getModerationLogs(id);
             return response.data || [];
@@ -241,7 +242,7 @@ export function useModerationLogs(id: string) {
 
 export function usePostRevisions(id: string) {
     return useQuery<PostRevision[]>({
-        queryKey: ["posts", id, "revisions"],
+        queryKey: projectQueryKey(["posts", id, "revisions"]),
         queryFn: async () => {
             const response = await postsApi.getRevisions(id);
             return response.data || [];
@@ -258,9 +259,9 @@ export function useRestoreRevision() {
             return response.data;
         },
         onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
             if (data?.id) {
-                queryClient.invalidateQueries({ queryKey: ["posts", data.id] });
+                queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts", data.id]) });
             }
             toast.success(
                 data?.withdrawnFromReview
@@ -290,8 +291,8 @@ export function useSchedulePost() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Post scheduled for publication");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to schedule post")),
@@ -306,8 +307,8 @@ export function useCancelSchedulePost() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["posts"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Schedule cancelled (moved to DRAFT)");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to cancel schedule")),

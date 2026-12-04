@@ -1,5 +1,7 @@
 "use client";
 
+
+import { projectQueryKey } from "@/lib/query-keys";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
@@ -24,7 +26,7 @@ export default function AnalyticsPage() {
     const [sortBy, setSortBy] = useState<"views" | "comments" | "reactions">("views");
 
     const { data: stats, isLoading: statsLoading } = useQuery({
-        queryKey: ["dashboard", "stats"],
+        queryKey: projectQueryKey(["dashboard", "stats"]),
         queryFn: async () => (await dashboardApi.getStats()).data,
     });
 

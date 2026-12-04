@@ -1,8 +1,12 @@
 "use client";
 
+
+import { projectQueryKey } from "@/lib/query-keys";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { useAuthStore } from "@/store/auth.store";
+import type { SkeletonPageProps } from "@/modules/furniture/SkeletonPage";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
 import { Card, CardHeader, CardBody, Badge, Avatar, Table, type TableColumn } from "@/components/ui";
@@ -30,6 +34,9 @@ import { getUserFullName, getUserRoleName, type Post, type User } from "@/types/
 import type { ChartDataPoint } from "./components/TrafficChart";
 
 const TrafficChart = dynamic(() => import("./components/TrafficChart"), { ssr: false });
+const FurnitureSkeletonPage = dynamic<SkeletonPageProps>(
+    () => import("@/modules/furniture/SkeletonPage"),
+);
 
 function StatCard({
     title,
@@ -245,16 +252,16 @@ const recentUsersColumns: TableColumn<User>[] = [
     },
 ];
 
-export default function DashboardPage() {
+function TechBlogDashboard() {
     const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d">("30d");
 
     const { data: stats, isLoading: isStatsLoading } = useQuery({
-        queryKey: ["dashboard", "stats"],
+        queryKey: projectQueryKey(["dashboard", "stats"]),
         queryFn: async () => (await dashboardApi.getStats()).data,
     });
 
     const { data: topPosts = [] } = useQuery({
-        queryKey: ["dashboard", "top-posts"],
+        queryKey: projectQueryKey(["dashboard", "top-posts"]),
         queryFn: async () => (await dashboardApi.getTopPosts(5)).data || [],
     });
 
@@ -555,4 +562,11 @@ export default function DashboardPage() {
             </div>
         </PageWrapper>
     );
+}
+
+export default function DashboardPage() {
+    const projectId = useAuthStore((state) => state.projectId);
+    return projectId === "furniture"
+        ? <FurnitureSkeletonPage title="Dashboard" />
+        : <TechBlogDashboard />;
 }

@@ -1,3 +1,4 @@
+import { projectQueryKey } from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
     categoriesApi,
@@ -12,7 +13,7 @@ const getErrorMessage = (err: unknown, fallback: string) =>
 
 export function useCategoryList() {
     return useQuery<Category[]>({
-        queryKey: ["categories"],
+        queryKey: projectQueryKey(["categories"]),
         queryFn: async () => {
             const response = await categoriesApi.getAll();
             return response.data?.items || [];
@@ -22,7 +23,7 @@ export function useCategoryList() {
 
 export function useCategoryDetail(id: string) {
     return useQuery<Category>({
-        queryKey: ["categories", id],
+        queryKey: projectQueryKey(["categories", id]),
         queryFn: async () => {
             const response = await categoriesApi.getById(id);
             return response.data;
@@ -39,8 +40,8 @@ export function useCreateCategory() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["categories"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["categories"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Category created");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to create category")),
@@ -55,9 +56,9 @@ export function useUpdateCategory() {
             return response.data;
         },
         onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ["categories"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["categories"]) });
             if (data?.id) {
-                queryClient.invalidateQueries({ queryKey: ["categories", data.id] });
+                queryClient.invalidateQueries({ queryKey: projectQueryKey(["categories", data.id]) });
             }
             toast.success("Category updated");
         },
@@ -72,8 +73,8 @@ export function useDeleteCategory() {
             await categoriesApi.delete(id);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["categories"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["categories"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("Category deleted");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to delete category")),

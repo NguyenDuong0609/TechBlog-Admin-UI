@@ -1,3 +1,4 @@
+import { projectQueryKey } from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import {
     usersApi,
@@ -17,7 +18,7 @@ export function useUserList(params?: QueryUsersParams) {
     const isAdmin = getUserRoleName(user?.role) === "Admin";
 
     return useQuery<User[]>({
-        queryKey: ["users", params],
+        queryKey: projectQueryKey(["users", params]),
         queryFn: async () => {
             const response = await usersApi.getAll(params);
             return response.data?.items || [];
@@ -31,7 +32,7 @@ export function usePaginatedUserList(params?: QueryUsersParams) {
     const isAdmin = getUserRoleName(user?.role) === "Admin";
 
     return useQuery<FindAllResponse<User>>({
-        queryKey: ["users", "paginated", params],
+        queryKey: projectQueryKey(["users", "paginated", params]),
         queryFn: async () => {
             const response = await usersApi.getAll(params);
             return response.data || { items: [], count: 0 };
@@ -43,7 +44,7 @@ export function usePaginatedUserList(params?: QueryUsersParams) {
 
 export function useUserDetail(id: string) {
     return useQuery<User>({
-        queryKey: ["users", id],
+        queryKey: projectQueryKey(["users", id]),
         queryFn: async () => {
             const response = await usersApi.getById(id);
             return response.data;
@@ -60,8 +61,8 @@ export function useCreateUser() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["users"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["users"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("User created successfully");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to create user")),
@@ -76,9 +77,9 @@ export function useUpdateUser() {
             return response.data;
         },
         onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ["users"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["users"]) });
             if (data?.id) {
-                queryClient.invalidateQueries({ queryKey: ["users", data.id] });
+                queryClient.invalidateQueries({ queryKey: projectQueryKey(["users", data.id]) });
             }
             toast.success("User updated successfully");
         },
@@ -94,7 +95,7 @@ export function useUpdateUserRole() {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["users"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["users"]) });
             toast.success("User role updated");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to update user role")),
@@ -109,7 +110,7 @@ export function useUpdateUserStatus() {
             return response.data;
         },
         onSuccess: (_, vars) => {
-            queryClient.invalidateQueries({ queryKey: ["users"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["users"]) });
             toast.success(vars.isActive ? "User account unlocked" : "User account locked");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to update user status")),
@@ -123,8 +124,8 @@ export function useDeleteUser() {
             await usersApi.delete(id);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["users"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["users"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
             toast.success("User deleted");
         },
         onError: (err) => toast.error(getErrorMessage(err, "Failed to delete user")),

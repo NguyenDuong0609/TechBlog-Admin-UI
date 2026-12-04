@@ -1,5 +1,7 @@
 "use client";
 
+
+import { projectQueryKey } from "@/lib/query-keys";
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
@@ -12,7 +14,7 @@ import { toast } from "@/lib/toast";
 export default function SystemSettingsPage() {
     const queryClient = useQueryClient();
     const { data: settings = [], isLoading } = useQuery({
-        queryKey: ["settings"],
+        queryKey: projectQueryKey(["settings"]),
         queryFn: async () => (await settingsApi.getAll()).data || [],
     });
 
@@ -41,7 +43,7 @@ export default function SystemSettingsPage() {
                 settingsApi.upsert("allow_registration", { value: allowRegistration, isPublic: false, description: "Allow new user sign-ups" }),
                 settingsApi.upsert("comments_enabled", { value: commentsEnabled, isPublic: true, description: "Enable post comments" }),
             ]);
-            await queryClient.invalidateQueries({ queryKey: ["settings"] });
+            await queryClient.invalidateQueries({ queryKey: projectQueryKey(["settings"]) });
             setFeedback({ type: "success", text: "System settings saved to backend." });
             toast.success("System settings saved");
         } catch (err: unknown) {

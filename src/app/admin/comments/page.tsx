@@ -1,5 +1,7 @@
 "use client";
 
+
+import { projectQueryKey } from "@/lib/query-keys";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
@@ -85,7 +87,7 @@ export default function CommentsPage() {
     const activePostId = selectedPostId || posts[0]?.id || "";
 
     const { data: comments = [], isLoading: commentsLoading } = useQuery<CommentNode[]>({
-        queryKey: ["comments", activePostId],
+        queryKey: projectQueryKey(["comments", activePostId]),
         queryFn: async () => {
             const res = await commentsApi.getPostTree(activePostId);
             const d = res.data;
@@ -97,7 +99,7 @@ export default function CommentsPage() {
     const hideMutation = useMutation({
         mutationFn: (id: string) => commentsApi.hide(id, "Moderated by admin"),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["comments", activePostId] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["comments", activePostId]) });
             toast.success("Comment hidden");
         },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to hide comment"),
@@ -106,7 +108,7 @@ export default function CommentsPage() {
     const deleteMutation = useMutation({
         mutationFn: (id: string) => commentsApi.delete(id),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["comments", activePostId] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["comments", activePostId]) });
             toast.success("Comment deleted");
         },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to delete comment"),
