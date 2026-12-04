@@ -8,6 +8,7 @@ import {
   getMenu,
   getModuleForPath,
 } from "../src/modules/registry";
+import { verifySessionCookie } from "../middleware";
 
 process.env.SESSION_SECRET = "test-session-secret-with-at-least-32-characters";
 
@@ -83,4 +84,18 @@ test("signed sessions reject tampering and unknown projects", () => {
     .update(payload)
     .digest("base64url");
   assert.equal(decodeSession(`${payload}.${signature}`), null);
+});
+
+test("middleware accepts the signed session format and rejects tampering", async () => {
+  const cookie = encodeSession({
+    projectId: "furniture",
+    accessToken: "access-token",
+    refreshToken: "refresh-token",
+  });
+
+  assert.equal(await verifySessionCookie(cookie, process.env.SESSION_SECRET), "furniture");
+  assert.equal(
+    await verifySessionCookie(`${cookie.slice(0, -1)}x`, process.env.SESSION_SECRET),
+    null,
+  );
 });

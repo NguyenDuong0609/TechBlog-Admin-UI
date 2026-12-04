@@ -43,9 +43,15 @@ async function readSession(
   request: NextRequest,
 ): Promise<{ projectId: ProjectId } | null> {
   const value = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const secret = process.env.SESSION_SECRET;
-  if (!value || !secret || secret.length < 32) return null;
+  const projectId = await verifySessionCookie(value, process.env.SESSION_SECRET);
+  return projectId ? { projectId } : null;
+}
 
+export async function verifySessionCookie(
+  value: string | undefined,
+  secret: string | undefined,
+): Promise<ProjectId | null> {
+  if (!value || !secret || secret.length < 32) return null;
   const [encodedPayload, encodedSignature, ...rest] = value.split(".");
   if (!encodedPayload || !encodedSignature || rest.length > 0) return null;
 
@@ -61,7 +67,7 @@ async function readSession(
       "HMAC",
       key,
       toArrayBuffer(decodeBase64Url(encodedSignature)),
-      toArrayBuffer(decodeBase64Url(encodedPayload)),
+      new TextEncoder().encode(encodedPayload),
     );
     if (!valid) return null;
 
@@ -75,7 +81,7 @@ async function readSession(
       return null;
     }
 
-    return { projectId: payload.projectId };
+    return payload.projectId;
   } catch {
     return null;
   }
