@@ -1,0 +1,126 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import {
+  getProject,
+  PROJECT_AUTH_ADAPTERS,
+  type AuthTokens,
+  type ProjectUser,
+} from "@/config/projects";
+import type { AdminSession } from "@/lib/session";
+
+type Fetcher = typeof fetch;
+
+const refreshInFlight = new Map<string, Promise<AuthTokens | null>>();
+
+export async function refreshProjectSession(
+  session: AdminSession,
+  fetcher: Fetcher = fetch,
+): Promise<AdminSession | null> {
+  const key = createHash("sha256")
+    .update(`${session.projectId}:${session.refreshToken}`)
+    .digest("hex");
+  const existing = refreshInFlight.get(key);
+  if (existing) {
+    const tokens = await existing;
+    return tokens ? { ...session, ...tokens } : null;
+  }
+
+  const refresh = requestRefresh(session, fetcher);
+  refreshInFlight.set(key, refresh);
+  try {
+    const tokens = await refresh;
+    return tokens ? { ...session, ...tokens } : null;
+  } finally {
+    if (refreshInFlight.get(key) === refresh) refreshInFlight.delete(key);
+  }
+}
+
+export async function fetchProjectUser(
+  session: AdminSession,
+  fetcher: Fetcher = fetch,
+): Promise<{ user: ProjectUser | null; session: AdminSession | null }> {
+  const project = getProject(session.projectId);
+  const adapter = PROJECT_AUTH_ADAPTERS[session.projectId];
+  let activeSession = session;
+  let response = await requestCurrentUser(
+    project.apiUrl,
+    adapter.currentUserPath,
+    activeSession.accessToken,
+    fetcher,
+  );
+
+  if (response.status === 401) {
+    const refreshed = await refreshProjectSession(session, fetcher);
+    if (!refreshed) return { user: null, session: null };
+    activeSession = refreshed;
+    response = await requestCurrentUser(
+      project.apiUrl,
+      adapter.currentUserPath,
+      activeSession.accessToken,
+      fetcher,
+    );
+  }
+
+  if (!response.ok) {
+    return {
+      user: null,
+      session: response.status === 401 ? null : activeSession,
+    };
+  }
+
+  const payload = await parseJson(response);
+  return {
+    user: adapter.mapUserResponse(payload),
+    session: activeSession,
+  };
+}
+
+async function requestRefresh(
+  session: AdminSession,
+  fetcher: Fetcher,
+): Promise<AuthTokens | null> {
+  const project = getProject(session.projectId);
+  const adapter = PROJECT_AUTH_ADAPTERS[session.projectId];
+  let response: Response;
+  try {
+    response = await fetcher(joinUrl(project.apiUrl, adapter.refreshPath), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.refreshToken}` },
+      cache: "no-store",
+      redirect: "manual",
+    });
+  } catch {
+    return null;
+  }
+
+  if (!response.ok) return null;
+  const payload = await parseJson(response);
+  return adapter.mapRefreshResponse(payload);
+}
+
+async function requestCurrentUser(
+  apiUrl: string,
+  path: string,
+  accessToken: string,
+  fetcher: Fetcher,
+): Promise<Response> {
+  return fetcher(joinUrl(apiUrl, path), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+    redirect: "manual",
+  });
+}
+
+async function parseJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export function joinUrl(apiUrl: string, path: string): string {
+  return `${apiUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+}
