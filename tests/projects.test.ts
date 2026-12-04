@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
-import { getProject, isProjectId } from "../src/config/projects";
+import {
+  getProject,
+  isProjectId,
+  PROJECT_AUTH_ADAPTERS,
+} from "../src/config/projects";
 import { decodeSession, encodeSession } from "../src/lib/session";
 import {
   canAccessModule,
@@ -35,6 +39,42 @@ test("getProject returns isolated module sets", () => {
     "customers",
   ]);
   assert.throws(() => getProject("unknown"), /Unknown project/);
+});
+
+test("TechBlog Admin receives module permissions alongside API permissions", () => {
+  const mapUser = PROJECT_AUTH_ADAPTERS.techblog.mapUserResponse;
+  assert.ok(mapUser);
+  const user = mapUser({
+    id: "admin-id",
+    email: "admin@example.com",
+    role: { role: "Admin", permissions: [{ code: "flash-cards:read" }] },
+    permissions: ["flash-cards:read"],
+  });
+
+  assert.deepEqual(user?.permissions, [
+    "flash-cards:read",
+    "dashboard:read",
+    "posts:read",
+    "categories:read",
+    "users:read",
+    "notifications:read",
+  ]);
+  assert.deepEqual(
+    getMenu("techblog", user?.permissions)
+      .flatMap((group) => group.items.map((item) => item.key)),
+    ["dashboard", "posts", "categories", "users", "notifications"],
+  );
+});
+
+test("TechBlog non-admin permissions are not expanded", () => {
+  const user = PROJECT_AUTH_ADAPTERS.techblog.mapUserResponse({
+    id: "author-id",
+    email: "author@example.com",
+    role: "Author",
+    permissions: ["posts:read"],
+  });
+
+  assert.deepEqual(user?.permissions, ["posts:read"]);
 });
 
 test("getMenu only includes project modules and allowed permissions", () => {

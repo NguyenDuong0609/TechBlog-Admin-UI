@@ -131,14 +131,23 @@ function mapTechBlogUser(payload: unknown): ProjectUser | null {
 
   const permissions = getPermissions(data);
   const role = data.role;
-  if (permissions.length === 0 && roleName(role) === "admin") {
-    permissions.push(
+  if (roleName(role) === "admin") {
+    const adminModulePermissions = [
       "dashboard:read",
       "posts:read",
       "categories:read",
       "users:read",
       "notifications:read",
-    );
+    ];
+    return {
+      ...data,
+      id: data.id,
+      email: data.email,
+      role,
+      permissions: Array.from(
+        new Set([...permissions, ...adminModulePermissions]),
+      ),
+    };
   }
 
   return { ...data, id: data.id, email: data.email, role, permissions };
@@ -186,8 +195,14 @@ function getPermissions(data: Record<string, unknown>): string[] {
 
 function roleName(role: unknown): string {
   if (typeof role === "string") return role.toLowerCase();
-  if (isRecord(role) && typeof role.name === "string") {
-    return role.name.toLowerCase();
+  if (isRecord(role)) {
+    const name =
+      typeof role.name === "string"
+        ? role.name
+        : typeof role.role === "string"
+          ? role.role
+          : "";
+    return name.toLowerCase();
   }
   return "";
 }
