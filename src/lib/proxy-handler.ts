@@ -1,8 +1,13 @@
 import "server-only";
 import { getProject, type ProjectId } from "@/config/projects";
-import type { ModuleKey } from "@/modules/project-modules";
+import {
+  getDefaultProjectModules,
+  getModuleApiPrefixes,
+  isKnownModule,
+} from "@/config/modules.meta";
 import type { AdminSession } from "@/lib/session";
 import { joinUrl, refreshProjectSession } from "@/lib/project-auth";
+import { getProjectModules } from "@/lib/server/project-modules";
 
 type Fetcher = typeof fetch;
 
@@ -11,32 +16,6 @@ export interface ProxyResult {
   session?: AdminSession;
   clearSession?: boolean;
 }
-
-const API_MODULES: Readonly<
-  Record<string, ModuleKey | readonly ModuleKey[]>
-> = {
-  posts: "posts",
-  categories: "categories",
-  users: ["users", "profile"],
-  notifications: "notifications",
-  dashboard: "dashboard",
-  products: "products",
-  orders: "orders",
-  reports: "reports",
-  customers: "customers",
-  series: "series",
-  tags: "tags",
-  comments: "comments",
-  "content-sources": "content-sources",
-  "flash-cards-state": "flash-cards",
-  topics: "topics",
-  settings: ["settings", "system-settings"],
-  "user-roles": "rbac",
-  permissions: "rbac",
-  audit: ["audit", "rbac"],
-  media: "profile",
-  health: "dashboard",
-};
 
 export async function handleApiProxy(
   request: Request,
@@ -48,12 +27,15 @@ export async function handleApiProxy(
     return { response: jsonResponse({ message: "Unauthorized" }, 401) };
   }
 
-  const project = getProject(session.projectId);
-  if (!isProjectModuleAllowed(session.projectId, pathSegments)) {
-    return { response: jsonResponse({ message: "Not found" }, 404) };
-  }
   if (!pathSegments.length || pathSegments.some(isInvalidPathSegment)) {
     return { response: jsonResponse({ message: "Invalid API path" }, 400) };
+  }
+  const project = getProject(session.projectId);
+  const activeModules = await getProjectModules(session.projectId, fetcher);
+  if (
+    !isProjectModuleAllowed(session.projectId, pathSegments, activeModules)
+  ) {
+    return { response: jsonResponse({ message: "Not found" }, 404) };
   }
 
   const method = request.method.toUpperCase();
@@ -133,12 +115,18 @@ export async function handleApiProxy(
 export function isProjectModuleAllowed(
   projectId: ProjectId,
   pathSegments: readonly string[],
+  activeModules: readonly string[] = getDefaultProjectModules(projectId),
 ): boolean {
-  const mappedModules = API_MODULES[pathSegments[0] || ""];
-  const moduleKeys: readonly ModuleKey[] =
-    typeof mappedModules === "string" ? [mappedModules] : mappedModules ?? [];
-  const allowedModules: readonly string[] = getProject(projectId).modules;
-  return moduleKeys.some((moduleKey) => allowedModules.includes(moduleKey));
+  if (!pathSegments.length) return false;
+  if (pathSegments[0] === "health") return activeModules.length > 0;
+  return activeModules.some((key) => {
+    if (!isKnownModule(key)) return false;
+    return getModuleApiPrefixes(key).some(
+      (prefix) =>
+        prefix.length <= pathSegments.length &&
+        prefix.every((segment, index) => pathSegments[index] === segment),
+    );
+  });
 }
 
 function isInvalidPathSegment(segment: string): boolean {
