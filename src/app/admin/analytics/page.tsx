@@ -20,7 +20,7 @@ import {
     Legend,
 } from "recharts";
 import { dashboardApi } from "@/lib/api/dashboard.api";
-import { usePostList } from "@/features/posts/hooks/usePosts";
+import { usePostList } from "@/modules/techblog/posts/hooks/usePosts";
 
 export default function AnalyticsPage() {
     const [sortBy, setSortBy] = useState<"views" | "comments" | "reactions">("views");

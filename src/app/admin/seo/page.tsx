@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/common";
 import { Card, CardBody, Badge, Table, type TableColumn, Input, Button } from "@/components/ui";
 import { Search, Globe, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { usePostList } from "@/features/posts/hooks/usePosts";
+import { usePostList } from "@/modules/techblog/posts/hooks/usePosts";
 import type { Post } from "@/types/api";
 
 interface SEOPost {

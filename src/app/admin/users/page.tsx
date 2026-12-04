@@ -26,7 +26,7 @@ import {
     useUpdateUserRole,
     useUpdateUserStatus,
     useDeleteUser,
-} from "@/features/users/hooks/useUsers";
+} from "@/modules/techblog/users/hooks/useUsers";
 import { getUserFullName, getUserRoleName, type User, type UserRoleName } from "@/types/api";
 
 const roleOptions = [

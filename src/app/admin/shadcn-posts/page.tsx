@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { usePostList } from "@/features/posts/hooks/usePosts";
+import { usePostList } from "@/modules/techblog/posts/hooks/usePosts";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { ShadcnPostsDataTable } from "@/features/shadcn-posts/ShadcnPostsDataTable";

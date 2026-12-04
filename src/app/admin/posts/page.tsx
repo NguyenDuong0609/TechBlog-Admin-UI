@@ -48,7 +48,7 @@ import {
     usePendingPostCount,
     useSchedulePost,
     useCancelSchedulePost,
-} from "@/features/posts/hooks/usePosts";
+} from "@/modules/techblog/posts/hooks/usePosts";
 import { useReviewMode } from "@/providers/ReviewModeProvider";
 import { useAuthStore } from "@/store/auth.store";
 import { getUserRoleName, type Post, type PostStatus } from "@/types/api";

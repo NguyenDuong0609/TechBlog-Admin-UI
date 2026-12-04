@@ -9,7 +9,7 @@ import {
     DialogTitle,
 } from "@/components/shadcn/dialog";
 import { Button } from "@/components/shadcn/button";
-import { useDeletePost } from "@/features/posts/hooks/usePosts";
+import { useDeletePost } from "@/modules/techblog/posts/hooks/usePosts";
 
 interface ShadcnDeleteDialogProps {
     postId: string | null;

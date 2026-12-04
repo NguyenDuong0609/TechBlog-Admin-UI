@@ -24,8 +24,8 @@ import {
     SelectValue,
 } from "@/components/shadcn/select";
 import { Switch } from "@/components/shadcn/switch";
-import { useCreatePost, useUpdatePost } from "@/features/posts/hooks/usePosts";
-import { useCategoryList } from "@/features/categories/hooks/useCategories";
+import { useCreatePost, useUpdatePost } from "@/modules/techblog/posts/hooks/usePosts";
+import { useCategoryList } from "@/modules/techblog/categories/hooks/useCategories";
 import { useTagList } from "@/features/tags/hooks/useTags";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";

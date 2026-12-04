@@ -16,7 +16,7 @@ import {
     ChevronDown,
     ChevronUp,
 } from "lucide-react";
-import { usePostList } from "@/features/posts/hooks/usePosts";
+import { usePostList } from "@/modules/techblog/posts/hooks/usePosts";
 import type { Post } from "@/types/api";
 import { extractTipTapPlainText, normalizeTipTapContent } from "@/lib/editor-extensions";
 

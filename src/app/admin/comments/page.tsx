@@ -9,7 +9,7 @@ import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Card, CardBody, Button, Badge, Select } from "@/components/ui";
 import { formatDate } from "@/lib/utils";
 import { MessageSquare, EyeOff, Trash2, Loader2 } from "lucide-react";
-import { usePostList } from "@/features/posts/hooks/usePosts";
+import { usePostList } from "@/modules/techblog/posts/hooks/usePosts";
 import { commentsApi } from "@/lib/api/comments.api";
 import { toast } from "@/lib/toast";
 import { getUserFullName, type CommentNode } from "@/types/api";

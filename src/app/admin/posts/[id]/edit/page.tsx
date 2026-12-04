@@ -38,10 +38,10 @@ import {
     usePostRevisions,
     useRestoreRevision,
     useCreatePreviewToken,
-} from "@/features/posts/hooks/usePosts";
-import { usePostPreview } from "@/features/posts/hooks/usePostPreview";
+} from "@/modules/techblog/posts/hooks/usePosts";
+import { usePostPreview } from "@/modules/techblog/posts/hooks/usePostPreview";
 import { PostPreviewModal } from "@/components/modals/PostPreviewModal";
-import { useCategoryList } from "@/features/categories/hooks/useCategories";
+import { useCategoryList } from "@/modules/techblog/categories/hooks/useCategories";
 import { useTagList } from "@/features/tags/hooks/useTags";
 import { useAuthStore } from "@/store/auth.store";
 import { getUserRoleName, type PostLevel } from "@/types/api";

@@ -22,7 +22,7 @@ import {
     useCreateCategory,
     useUpdateCategory,
     useDeleteCategory,
-} from "@/features/categories/hooks/useCategories";
+} from "@/modules/techblog/categories/hooks/useCategories";
 import type { Category } from "@/types/api";
 
 export default function CategoriesPage() {

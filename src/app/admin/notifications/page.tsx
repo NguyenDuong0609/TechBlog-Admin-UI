@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { notificationsApi } from "@/lib/api/notifications.api";
+import { notificationsApi } from "@/modules/techblog/notifications/api";
 import { projectQueryKey } from "@/lib/query-keys";
 
 export default function NotificationsPage() {
