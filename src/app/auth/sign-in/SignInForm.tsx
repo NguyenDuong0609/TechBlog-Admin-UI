@@ -70,7 +70,7 @@ export default function SignInForm({ projects }: SignInFormProps) {
         <Card className="border border-slate-200/60 shadow-sm">
             <CardHeader
                 title="Sign in"
-                subtitle="Access your project admin workspace"
+                subtitle="Choose a site, then sign in to its admin workspace"
                 className="text-center pb-6"
             />
             <CardBody className="px-6 sm:px-8 pb-8">
@@ -82,9 +82,10 @@ export default function SignInForm({ projects }: SignInFormProps) {
                         </div>
                     )}
 
-                    <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
-                        Project
+                    <label className="flex flex-col gap-2 text-sm font-semibold text-slate-800">
+                        Site
                         <select
+                            aria-label="Select site"
                             value={projectId}
                             onChange={(event) => {
                                 const project = projects.find(({ id }) => id === event.target.value);
@@ -92,7 +93,7 @@ export default function SignInForm({ projects }: SignInFormProps) {
                                 setRequires2FA(false);
                                 setError(null);
                             }}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            className="w-full rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-slate-900 shadow-sm focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         >
                             {projects.map((project) => (
                                 <option key={project.id} value={project.id}>
