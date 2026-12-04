@@ -1,5 +1,7 @@
 "use client";
 
+
+import { projectQueryKey } from "@/lib/query-keys";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,9 +16,7 @@ import { getUserFullName, getUserRoleName } from "@/types/api";
 import {
     Menu,
     Search,
-    Settings,
     LogOut,
-    User,
     ChevronDown,
     ShieldAlert,
     CheckCircle,
@@ -29,7 +29,7 @@ import {
  */
 function SystemHealthIndicator() {
     const { data: health, isError } = useQuery({
-        queryKey: ["system-health"],
+        queryKey: projectQueryKey(["system-health"]),
         queryFn: async () => {
             const res = await dashboardApi.getHealth();
             return res.data;
@@ -65,6 +65,7 @@ function SystemHealthIndicator() {
 function UserDropdown() {
     const router = useRouter();
     const { user, logout } = useAuthStore();
+    const queryClient = useQueryClient();
     const fullName = getUserFullName(user);
     const roleName = getUserRoleName(user?.role);
 
@@ -74,15 +75,13 @@ function UserDropdown() {
         } catch {
             // Ignore errors on sign out
         } finally {
+            queryClient.clear();
             logout();
             router.replace("/auth/sign-in");
         }
     };
 
     const userMenuItems = [
-        { label: "My Profile", icon: User, href: "/admin/profile" },
-        { label: "Settings", icon: Settings, href: "/admin/settings" },
-        { divider: true, label: "" },
         { label: "Sign out", icon: LogOut, danger: true, onClick: handleSignOut },
     ];
 
@@ -149,7 +148,7 @@ function NotificationBell() {
     const user = useAuthStore((s) => s.user);
 
     const { data: unreadData } = useQuery({
-        queryKey: ["notifications", "unread-count"],
+        queryKey: projectQueryKey(["notifications", "unread-count"]),
         queryFn: async () => {
             const res = await notificationsApi.getUnreadCount();
             return res.data?.unreadCount ?? 0;
@@ -159,7 +158,7 @@ function NotificationBell() {
     });
 
     const { data: listData } = useQuery({
-        queryKey: ["notifications", "list"],
+        queryKey: projectQueryKey(["notifications", "list"]),
         queryFn: async () => {
             const res = await notificationsApi.list({ limit: 10, offset: 0 });
             return res.data?.items || [];
@@ -170,14 +169,14 @@ function NotificationBell() {
     const markReadMutation = useMutation({
         mutationFn: (id: string) => notificationsApi.markAsRead(id),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["notifications"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["notifications"]) });
         },
     });
 
     const markAllMutation = useMutation({
         mutationFn: () => notificationsApi.markAllAsRead(),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["notifications"] });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["notifications"]) });
         },
     });
 
@@ -253,6 +252,8 @@ function NotificationBell() {
  */
 export function Navbar() {
     const { toggleOpen } = useSidebar();
+    const projectId = useAuthStore((state) => state.projectId);
+    const projectName = projectId === "furniture" ? "Furniture" : "TechBlog";
 
     return (
         <header
@@ -277,15 +278,18 @@ export function Navbar() {
                         <Menu size={20} />
                     </button>
 
-                    <SearchInput />
+                    {projectId === "techblog" && <SearchInput />}
                 </div>
 
                 <div className="flex items-center gap-2">
+                    <span className="hidden sm:inline text-xs font-semibold text-slate-500">
+                        {projectName}
+                    </span>
                     <div className="hidden lg:block mr-2">
                         <SystemHealthIndicator />
                     </div>
 
-                    <NotificationBell />
+                    {projectId === "techblog" && <NotificationBell />}
 
                     <div className="w-px h-8 bg-slate-200 mx-2 hidden sm:block" />
 

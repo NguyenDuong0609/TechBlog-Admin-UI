@@ -3,6 +3,11 @@ import { createHmac } from "node:crypto";
 import test from "node:test";
 import { getProject, isProjectId } from "../src/config/projects";
 import { decodeSession, encodeSession } from "../src/lib/session";
+import {
+  canAccessModule,
+  getMenu,
+  getModuleForPath,
+} from "../src/modules/registry";
 
 process.env.SESSION_SECRET = "test-session-secret-with-at-least-32-characters";
 
@@ -29,6 +34,28 @@ test("getProject returns isolated module sets", () => {
     "customers",
   ]);
   assert.throws(() => getProject("unknown"), /Unknown project/);
+});
+
+test("getMenu only includes project modules and allowed permissions", () => {
+  const techBlogMenu = getMenu("techblog", ["posts:read"]);
+  assert.deepEqual(
+    techBlogMenu.flatMap((group) => group.items.map((item) => item.key)),
+    ["posts"],
+  );
+  assert.deepEqual(
+    getMenu("furniture", ["orders:read"])
+      .flatMap((group) => group.items.map((item) => item.key)),
+    ["orders"],
+  );
+});
+
+test("module guard rejects foreign-project and unpermitted routes", () => {
+  const ordersModule = getModuleForPath("/admin/orders/123");
+  assert.equal(ordersModule, "orders");
+  assert.equal(canAccessModule("techblog", "orders", ["orders:read"]), false);
+  assert.equal(canAccessModule("furniture", "orders", []), false);
+  assert.equal(canAccessModule("furniture", "orders", ["orders:read"]), true);
+  assert.equal(getModuleForPath("/admin/unknown"), null);
 });
 
 test("signed sessions reject tampering and unknown projects", () => {

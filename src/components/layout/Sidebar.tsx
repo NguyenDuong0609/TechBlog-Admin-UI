@@ -5,12 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/hooks/useSidebar";
-import { adminMenu, adminMenuGroups, type MenuItem } from "@/lib/constants/menu";
+import { getMenu, type AdminModule } from "@/modules/registry";
+import { useAuthStore } from "@/store/auth.store";
 import {
     ChevronLeft,
     ChevronRight,
-    X,
-    Layers,
     ShieldAlert,
     ShieldCheck,
 } from "lucide-react";
@@ -21,7 +20,7 @@ import { sidebarVariants, transition } from "@/motion/variants";
 /**
  * Logo component for the sidebar
  */
-function Logo({ collapsed }: { collapsed: boolean }) {
+function Logo({ collapsed, projectName }: { collapsed: boolean; projectName: string }) {
     return (
         <Link
             href="/admin/dashboard"
@@ -49,9 +48,9 @@ function Logo({ collapsed }: { collapsed: boolean }) {
                         className="ml-3 overflow-hidden whitespace-nowrap"
                     >
                         <h1 className="text-sm font-bold text-slate-900 tracking-tight">
-                            ND Control
+                            {projectName} Admin
                         </h1>
-                        <p className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Author Node</p>
+                        <p className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Control Panel</p>
                     </motion.div>
                 )}
             </AnimatePresence>
@@ -67,7 +66,7 @@ function NavItem({
     isActive,
     collapsed,
 }: {
-    item: MenuItem;
+    item: AdminModule;
     isActive: boolean;
     collapsed: boolean;
 }) {
@@ -159,6 +158,9 @@ export function Sidebar() {
     const pathname = usePathname();
     const { isCollapsed, isOpen, toggleCollapse, setOpen } = useSidebar();
     const { isReviewMode, toggleReviewMode } = useReviewMode();
+    const { user, projectId } = useAuthStore();
+    const menuGroups = projectId ? getMenu(projectId, user?.permissions) : [];
+    const projectName = projectId === "furniture" ? "Furniture" : "TechBlog";
 
     return (
         <>
@@ -214,13 +216,13 @@ export function Sidebar() {
                 )}>
                     {/* Header */}
                     <div className="flex items-center justify-between">
-                        <Logo collapsed={isCollapsed} />
+                        <Logo collapsed={isCollapsed} projectName={projectName} />
                     </div>
 
                     {/* Navigation */}
                     <nav className="flex-1 py-2 overflow-y-auto overflow-x-hidden scrollbar-hide">
                         <div className="space-y-4">
-                            {adminMenuGroups.map((group) => (
+                            {menuGroups.map((group) => (
                                 <div key={group.title} className="space-y-1">
                                     {!isCollapsed && (
                                         <h2 className="mx-6 px-1 text-[11px] uppercase tracking-[0.15em] font-extrabold text-slate-400/80 mb-3 mt-8 first:mt-0">

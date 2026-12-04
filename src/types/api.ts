@@ -68,6 +68,7 @@ export interface NotificationItem {
 export interface User {
     id: string;
     email: string;
+    permissions?: string[];
     username: string;
     first_name: string;
     last_name: string;
