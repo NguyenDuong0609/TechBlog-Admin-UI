@@ -122,9 +122,33 @@ Copy `.env.example` to `.env` and configure:
 
 ```bash
 DATABASE_URL="file:./dev.db"
+ADMIN_SESSION_SECRET="a-random-secret-at-least-32-characters-long"
+TECHBLOG_API_URL="http://localhost:3000"
+FURNITURE_API_URL="http://localhost:3002"
+MANIFEST_TTL_SECONDS=30
 ```
 
 **Important**: Never commit `.env` to version control. It's automatically ignored by `.gitignore`.
+Backend URLs and the session signing key are server-only. `SESSION_SECRET` remains
+available as a legacy fallback for `ADMIN_SESSION_SECRET`.
+
+### Project module manifests
+
+Each backend can expose `GET /admin/manifest` and return a project identifier and
+its enabled module keys, for example:
+
+```json
+{
+  "project": "techblog",
+  "modules": ["dashboard", "posts", "categories"]
+}
+```
+
+Module entries may also use `{ "key": "posts", "version": 1 }` when that module
+declares a contract version. The admin validates manifest entries against its
+module catalog before showing routes. Responses are cached for
+`MANIFEST_TTL_SECONDS` (30 seconds by default); unavailable or invalid manifests
+fall back to the project's catalog defaults.
 
 ---
 

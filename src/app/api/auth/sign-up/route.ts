@@ -5,7 +5,7 @@ import {
     PROJECT_AUTH_ADAPTERS,
 } from "@/config/projects";
 import { joinUrl } from "@/lib/project-auth";
-import { setSession } from "@/lib/session";
+import { getProjectSelection, setSession } from "@/lib/session";
 
 interface SignUpBody {
     projectId?: unknown;
@@ -27,6 +27,19 @@ export async function POST(request: Request) {
     if (!isProjectId(body.projectId)) {
         return NextResponse.json({ message: "Invalid projectId" }, { status: 400 });
     }
+    const selectedProjectId = await getProjectSelection();
+    if (!selectedProjectId) {
+        return NextResponse.json(
+            { message: "Select a site before creating an account" },
+            { status: 400 },
+        );
+    }
+    if (selectedProjectId !== body.projectId) {
+        return NextResponse.json(
+            { message: "Sign-up project does not match the selected site" },
+            { status: 400 },
+        );
+    }
     if (
         typeof body.first_name !== "string" ||
         typeof body.last_name !== "string" ||
@@ -39,8 +52,8 @@ export async function POST(request: Request) {
         );
     }
 
-    const project = getProject(body.projectId);
-    const adapter = PROJECT_AUTH_ADAPTERS[body.projectId];
+    const project = getProject(selectedProjectId);
+    const adapter = PROJECT_AUTH_ADAPTERS[selectedProjectId];
     let upstream: Response;
     try {
         upstream = await fetch(joinUrl(project.apiUrl, adapter.signUpPath), {
@@ -88,7 +101,7 @@ export async function POST(request: Request) {
         );
     }
     await setSession({
-        projectId: body.projectId,
+        projectId: selectedProjectId,
         accessToken: tokens.accessToken,
         refreshToken: tokens.refreshToken,
     });

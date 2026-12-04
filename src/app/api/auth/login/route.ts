@@ -4,7 +4,7 @@ import {
   isProjectId,
   PROJECT_AUTH_ADAPTERS,
 } from "@/config/projects";
-import { setSession } from "@/lib/session";
+import { getProjectSelection, setSession } from "@/lib/session";
 import { joinUrl } from "@/lib/project-auth";
 
 interface LoginBody {
@@ -24,6 +24,19 @@ export async function POST(request: Request) {
 
   if (!isProjectId(body.projectId)) {
     return NextResponse.json({ message: "Invalid projectId" }, { status: 400 });
+  }
+  const selectedProjectId = await getProjectSelection();
+  if (!selectedProjectId) {
+    return NextResponse.json(
+      { message: "Select a site before signing in" },
+      { status: 400 },
+    );
+  }
+  if (selectedProjectId !== body.projectId) {
+    return NextResponse.json(
+      { message: "Login project does not match the selected site" },
+      { status: 400 },
+    );
   }
   if (
     typeof body.email !== "string" ||
@@ -46,8 +59,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const project = getProject(body.projectId);
-  const adapter = PROJECT_AUTH_ADAPTERS[body.projectId];
+  const project = getProject(selectedProjectId);
+  const adapter = PROJECT_AUTH_ADAPTERS[selectedProjectId];
   const payload = {
     email: body.email.trim(),
     password: body.password,
@@ -104,7 +117,7 @@ export async function POST(request: Request) {
   }
 
   await setSession({
-    projectId: body.projectId,
+    projectId: selectedProjectId,
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
   });

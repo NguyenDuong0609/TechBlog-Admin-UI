@@ -6,12 +6,13 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader, CardFooter, Button, Input } from "@/components/ui";
 import { Mail, Lock, AlertCircle, ShieldCheck } from "lucide-react";
 import { authApi } from "@/lib/api/auth.api";
+import { projectSessionApi } from "@/lib/api/project-session.api";
 import { useAuthStore } from "@/store/auth.store";
 import type { ProjectId } from "@/modules/project-modules";
 import { useQueryClient } from "@tanstack/react-query";
 
 interface SignInFormProps {
-    projects: Array<{ id: ProjectId; name: string }>;
+    projects: Array<{ id: ProjectId; name: string; home: string }>;
 }
 
 export default function SignInForm({ projects }: SignInFormProps) {
@@ -40,6 +41,7 @@ export default function SignInForm({ projects }: SignInFormProps) {
         setError(null);
 
         try {
+            const selectedProject = await projectSessionApi.select(projectId);
             const result = await authApi.signIn({
                 projectId,
                 email: formData.email,
@@ -56,9 +58,22 @@ export default function SignInForm({ projects }: SignInFormProps) {
             }
 
             const me = await authApi.getMe();
+            const projectSession = await projectSessionApi.current();
+            if (
+                !projectSession ||
+                projectSession.projectId !== projectId ||
+                projectSession.modules.length === 0
+            ) {
+                throw new Error("The selected project has no available modules");
+            }
             if (useAuthStore.getState().projectId !== projectId) queryClient.clear();
-            setAuth(me.data, projectId);
-            router.push("/admin/dashboard");
+            setAuth(
+                me.data,
+                projectId,
+                projectSession.modules,
+                projectSession.home,
+            );
+            router.push(projectSession.home ?? selectedProject.home ?? "/admin/dashboard");
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : "Failed to sign in");
         } finally {

@@ -7,8 +7,11 @@ services:
       context: .
       dockerfile: Dockerfile.dev
     environment:
-      - API_INTERNAL_URL=http://host.docker.internal:3000
-      - NEXT_PUBLIC_API_URL=http://localhost:3000
+      - TECHBLOG_API_URL=${TECHBLOG_API_URL:-http://host.docker.internal:3000}
+      - FURNITURE_API_URL=${FURNITURE_API_URL:-http://host.docker.internal:3002}
+      - ADMIN_SESSION_SECRET=${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      - SESSION_SECRET=${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      - MANIFEST_TTL_SECONDS=${MANIFEST_TTL_SECONDS:-30}
       - NEXT_TELEMETRY_DISABLED=1
     extra_hosts:
       - "host.docker.internal:host-gateway"

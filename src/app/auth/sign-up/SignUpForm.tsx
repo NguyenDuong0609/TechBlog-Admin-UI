@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader, CardFooter, Button, Input } from "@/components/ui";
 import { User, Mail, Lock, AlertCircle } from "lucide-react";
 import { authApi } from "@/lib/api/auth.api";
+import { projectSessionApi } from "@/lib/api/project-session.api";
 import { useAuthStore } from "@/store/auth.store";
 import type { ProjectId } from "@/modules/project-modules";
 import { useQueryClient } from "@tanstack/react-query";
@@ -44,6 +45,7 @@ export default function SignUpForm({ projects }: SignUpFormProps) {
         setError(null);
 
         try {
+            const projectSession = await projectSessionApi.select(projectId);
             const result = await authApi.signUp({
                 projectId,
                 first_name: formData.first_name,
@@ -56,8 +58,8 @@ export default function SignUpForm({ projects }: SignUpFormProps) {
             }
             const me = await authApi.getMe();
             if (useAuthStore.getState().projectId !== projectId) queryClient.clear();
-            setAuth(me.data, projectId);
-            router.push("/admin/dashboard");
+            setAuth(me.data, projectId, projectSession.modules, projectSession.home);
+            router.push(projectSession.home ?? "/admin/dashboard");
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : "Failed to create account");
         } finally {
