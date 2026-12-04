@@ -74,6 +74,24 @@ test("project module guard prevents requests to a different project's API", asyn
   assert.equal(calls, 0);
 });
 
+test("proxy accepts TechBlog APIs only for TechBlog session modules", () => {
+  for (const path of [
+    "series",
+    "tags",
+    "comments",
+    "content-sources",
+    "flash-cards-state",
+    "topics",
+    "settings",
+    "user-roles",
+    "permissions",
+    "audit",
+  ]) {
+    assert.equal(isProjectModuleAllowed("techblog", [path]), true, path);
+    assert.equal(isProjectModuleAllowed("furniture", [path]), false, path);
+  }
+});
+
 test("proxy routes furniture requests only to the furniture backend", async () => {
   let calledUrl = "";
   const result = await handleApiProxy(

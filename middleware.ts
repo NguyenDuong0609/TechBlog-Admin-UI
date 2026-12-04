@@ -1,19 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { PROJECT_MODULES, type ProjectId } from "./src/modules/project-modules";
+import {
+  getModuleKeyForPath,
+  PROJECT_MODULES,
+  type ProjectId,
+} from "./src/modules/project-modules";
 
 const SESSION_COOKIE_NAME = "admin_session";
-
-const ROUTES: ReadonlyArray<{ prefix: string; module: string }> = [
-  { prefix: "/admin/dashboard", module: "dashboard" },
-  { prefix: "/admin/posts", module: "posts" },
-  { prefix: "/admin/categories", module: "categories" },
-  { prefix: "/admin/users", module: "users" },
-  { prefix: "/admin/notifications", module: "notifications" },
-  { prefix: "/admin/products", module: "products" },
-  { prefix: "/admin/orders", module: "orders" },
-  { prefix: "/admin/reports", module: "reports" },
-  { prefix: "/admin/customers", module: "customers" },
-];
 
 export async function middleware(request: NextRequest) {
   const session = await readSession(request);
@@ -28,11 +20,9 @@ export async function middleware(request: NextRequest) {
   if (pathname === "/admin") {
     return NextResponse.redirect(new URL("/admin/dashboard", request.url));
   }
-  const route = ROUTES.find(
-    ({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
+  const moduleKey = getModuleKeyForPath(pathname);
   const modules: readonly string[] = PROJECT_MODULES[session.projectId];
-  if (!route || !modules.includes(route.module)) {
+  if (!moduleKey || !modules.includes(moduleKey)) {
     return NextResponse.redirect(new URL("/admin/forbidden", request.url));
   }
 

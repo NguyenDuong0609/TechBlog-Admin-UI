@@ -12,17 +12,29 @@ export interface ProxyResult {
   clearSession?: boolean;
 }
 
-const API_MODULES: Readonly<Record<string, ModuleKey>> = {
+const API_MODULES: Readonly<
+  Record<string, ModuleKey | readonly ModuleKey[]>
+> = {
   posts: "posts",
   categories: "categories",
-  users: "users",
+  users: ["users", "profile"],
   notifications: "notifications",
   dashboard: "dashboard",
   products: "products",
   orders: "orders",
   reports: "reports",
   customers: "customers",
-  media: "users",
+  series: "series",
+  tags: "tags",
+  comments: "comments",
+  "content-sources": "content-sources",
+  "flash-cards-state": "flash-cards",
+  topics: "topics",
+  settings: ["settings", "system-settings"],
+  "user-roles": "rbac",
+  permissions: "rbac",
+  audit: ["audit", "rbac"],
+  media: "profile",
   health: "dashboard",
 };
 
@@ -122,9 +134,11 @@ export function isProjectModuleAllowed(
   projectId: ProjectId,
   pathSegments: readonly string[],
 ): boolean {
-  const moduleKey = API_MODULES[pathSegments[0] || ""];
+  const mappedModules = API_MODULES[pathSegments[0] || ""];
+  const moduleKeys: readonly ModuleKey[] =
+    typeof mappedModules === "string" ? [mappedModules] : mappedModules ?? [];
   const allowedModules: readonly string[] = getProject(projectId).modules;
-  return moduleKey !== undefined && allowedModules.includes(moduleKey);
+  return moduleKeys.some((moduleKey) => allowedModules.includes(moduleKey));
 }
 
 function isInvalidPathSegment(segment: string): boolean {

@@ -92,6 +92,37 @@ interface ProjectAuthAdapter {
   mapUserResponse(payload: unknown): ProjectUser | null;
 }
 
+const ADMIN_MODULE_PERMISSIONS: Record<ProjectId, readonly string[]> = {
+  techblog: [
+    "dashboard:read",
+    "posts:read",
+    "series:read",
+    "categories:read",
+    "tags:read",
+    "comments:read",
+    "content-sources:read",
+    "flash-cards:read",
+    "topics:read",
+    "analytics:read",
+    "content-quality:read",
+    "seo:read",
+    "users:read",
+    "notifications:read",
+    "profile:read",
+    "settings:read",
+    "system-settings:read",
+    "rbac:read",
+    "audit:read",
+  ],
+  furniture: [
+    "dashboard:read",
+    "products:read",
+    "orders:read",
+    "reports:read",
+    "customers:read",
+  ],
+};
+
 function unwrapResponse(payload: unknown): unknown {
   if (!isRecord(payload)) return payload;
   return "data" in payload ? payload.data : payload;
@@ -131,26 +162,14 @@ function mapTechBlogUser(payload: unknown): ProjectUser | null {
 
   const permissions = getPermissions(data);
   const role = data.role;
-  if (roleName(role) === "admin") {
-    const adminModulePermissions = [
-      "dashboard:read",
-      "posts:read",
-      "categories:read",
-      "users:read",
-      "notifications:read",
-    ];
-    return {
-      ...data,
-      id: data.id,
-      email: data.email,
-      role,
-      permissions: Array.from(
-        new Set([...permissions, ...adminModulePermissions]),
-      ),
-    };
-  }
-
-  return { ...data, id: data.id, email: data.email, role, permissions };
+  return mapUserWithAdminModules(
+    "techblog",
+    data,
+    data.id,
+    data.email,
+    role,
+    permissions,
+  );
 }
 
 function mapFurnitureUser(payload: unknown): ProjectUser | null {
@@ -163,34 +182,58 @@ function mapFurnitureUser(payload: unknown): ProjectUser | null {
     return null;
   }
 
+  return mapUserWithAdminModules(
+    "furniture",
+    data,
+    data.id,
+    data.email,
+    data.role,
+    getPermissions(data),
+  );
+}
+
+function mapUserWithAdminModules(
+  projectId: ProjectId,
+  data: Record<string, unknown>,
+  id: string,
+  email: string,
+  role: unknown,
+  permissions: string[],
+): ProjectUser {
+  const resolvedPermissions =
+    roleName(role) === "admin"
+      ? Array.from(
+          new Set([...permissions, ...ADMIN_MODULE_PERMISSIONS[projectId]]),
+        )
+      : permissions;
   return {
     ...data,
-    id: data.id,
-    email: data.email,
-    role: data.role,
-    permissions: getPermissions(data),
+    id,
+    email,
+    role,
+    permissions: resolvedPermissions,
   };
 }
 
 function getPermissions(data: Record<string, unknown>): string[] {
   const raw = data.permissions;
   if (Array.isArray(raw)) {
-    return raw.filter(
-      (permission): permission is string => typeof permission === "string",
-    );
+    const permissions = raw.flatMap(readPermissionCode);
+    if (permissions.length > 0) return permissions;
   }
 
   if (isRecord(data.role) && Array.isArray(data.role.permissions)) {
-    return data.role.permissions.flatMap((permission) => {
-      if (typeof permission === "string") return [permission];
-      if (isRecord(permission) && typeof permission.code === "string") {
-        return [permission.code];
-      }
-      return [];
-    });
+    return data.role.permissions.flatMap(readPermissionCode);
   }
 
   return [];
+}
+
+function readPermissionCode(permission: unknown): string[] {
+  if (typeof permission === "string") return [permission];
+  return isRecord(permission) && typeof permission.code === "string"
+    ? [permission.code]
+    : [];
 }
 
 function roleName(role: unknown): string {

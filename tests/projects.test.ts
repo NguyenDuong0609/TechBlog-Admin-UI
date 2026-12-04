@@ -13,6 +13,7 @@ import {
   getModuleForPath,
 } from "../src/modules/registry";
 import { verifySessionCookie } from "../middleware";
+import { PROJECT_MODULES } from "../src/modules/project-modules";
 
 process.env.SESSION_SECRET = "test-session-secret-with-at-least-32-characters";
 
@@ -27,9 +28,23 @@ test("getProject returns isolated module sets", () => {
   assert.deepEqual(getProject("techblog").modules, [
     "dashboard",
     "posts",
+    "series",
     "categories",
+    "tags",
+    "comments",
+    "content-sources",
+    "flash-cards",
+    "topics",
+    "analytics",
+    "content-quality",
+    "seo",
     "users",
     "notifications",
+    "profile",
+    "settings",
+    "system-settings",
+    "rbac",
+    "audit",
   ]);
   assert.deepEqual(getProject("furniture").modules, [
     "dashboard",
@@ -55,15 +70,45 @@ test("TechBlog Admin receives module permissions alongside API permissions", () 
     "flash-cards:read",
     "dashboard:read",
     "posts:read",
+    "series:read",
     "categories:read",
+    "tags:read",
+    "comments:read",
+    "content-sources:read",
+    "topics:read",
+    "analytics:read",
+    "content-quality:read",
+    "seo:read",
     "users:read",
     "notifications:read",
+    "profile:read",
+    "settings:read",
+    "system-settings:read",
+    "rbac:read",
+    "audit:read",
   ]);
   assert.deepEqual(
     getMenu("techblog", user?.permissions)
       .flatMap((group) => group.items.map((item) => item.key)),
-    ["dashboard", "posts", "categories", "users", "notifications"],
+    PROJECT_MODULES.techblog,
   );
+});
+
+test("Furniture Admin receives only Furniture module permissions", () => {
+  const user = PROJECT_AUTH_ADAPTERS.furniture.mapUserResponse({
+    id: "furniture-admin",
+    email: "admin@example.com",
+    role: "Admin",
+    permissions: ["legacy:read"],
+  });
+
+  assert.deepEqual(
+    getMenu("furniture", user?.permissions)
+      .flatMap((group) => group.items.map((item) => item.key))
+      .sort(),
+    [...PROJECT_MODULES.furniture].sort(),
+  );
+  assert.equal(user?.permissions.includes("posts:read"), false);
 });
 
 test("TechBlog non-admin permissions are not expanded", () => {
@@ -97,6 +142,9 @@ test("module guard rejects foreign-project and unpermitted routes", () => {
   assert.equal(canAccessModule("furniture", "orders", []), false);
   assert.equal(canAccessModule("furniture", "orders", ["orders:read"]), true);
   assert.equal(getModuleForPath("/admin/unknown"), null);
+  assert.equal(getModuleForPath("/admin/shadcn-posts"), "posts");
+  assert.equal(getModuleForPath("/admin/tags/42"), "tags");
+  assert.equal(canAccessModule("furniture", "tags", ["tags:read"]), false);
 });
 
 test("signed sessions reject tampering and unknown projects", () => {
