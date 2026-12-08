@@ -13,6 +13,7 @@ export interface ProjectDefinition {
   name: string;
   home: string;
   modules: readonly string[];
+  apiPrefix: string;
 }
 
 export interface ProjectConfig extends ProjectDefinition {
@@ -25,12 +26,14 @@ export const PROJECTS = {
     name: "TechBlog",
     home: "/admin/dashboard",
     modules: getDefaultProjectModules("techblog"),
+    apiPrefix: "/api/v1",
   },
   furniture: {
     id: "furniture",
     name: "Furniture",
     home: "/admin/products",
     modules: getDefaultProjectModules("furniture"),
+    apiPrefix: "/api/v1",
   },
 } satisfies Record<ProjectId, ProjectDefinition>;
 
@@ -66,7 +69,7 @@ export function getProjectApiUrl(projectId: ProjectId): string {
       "http://localhost:3000"
     );
   }
-  return process.env.FURNITURE_API_URL || "http://localhost:3002";
+  return process.env.FURNITURE_API_URL || "http://localhost:3000";
 }
 
 export function getProjectHome(

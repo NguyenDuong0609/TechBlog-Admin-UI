@@ -4,6 +4,7 @@ import {
   getProject,
   PROJECT_AUTH_ADAPTERS,
   type AuthTokens,
+  type ProjectConfig,
   type ProjectUser,
 } from "@/config/projects";
 import type { AdminSession } from "@/lib/session";
@@ -43,7 +44,7 @@ export async function fetchProjectUser(
   const adapter = PROJECT_AUTH_ADAPTERS[session.projectId];
   let activeSession = session;
   let response = await requestCurrentUser(
-    project.apiUrl,
+    project,
     adapter.currentUserPath,
     activeSession.accessToken,
     fetcher,
@@ -54,7 +55,7 @@ export async function fetchProjectUser(
     if (!refreshed) return { user: null, session: null };
     activeSession = refreshed;
     response = await requestCurrentUser(
-      project.apiUrl,
+      project,
       adapter.currentUserPath,
       activeSession.accessToken,
       fetcher,
@@ -99,12 +100,12 @@ async function requestRefresh(
 }
 
 async function requestCurrentUser(
-  apiUrl: string,
+  project: ProjectConfig,
   path: string,
   accessToken: string,
   fetcher: Fetcher,
 ): Promise<Response> {
-  return fetcher(joinUrl(apiUrl, path), {
+  return fetcher(joinProjectApiUrl(project, path), {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
     redirect: "manual",
@@ -123,4 +124,15 @@ async function parseJson(response: Response): Promise<unknown> {
 
 export function joinUrl(apiUrl: string, path: string): string {
   return `${apiUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+}
+
+export function joinProjectApiUrl(
+  project: Pick<ProjectConfig, "apiPrefix" | "apiUrl">,
+  path: string,
+): string {
+  const relativePath = [project.apiPrefix, path]
+    .map((segment) => segment.replace(/^\/+|\/+$/g, ""))
+    .filter(Boolean)
+    .join("/");
+  return joinUrl(project.apiUrl, relativePath);
 }

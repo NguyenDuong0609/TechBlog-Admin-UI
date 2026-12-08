@@ -219,7 +219,7 @@ test("manifest fetch uses the selected backend's server URL without forwarding a
       });
     });
 
-    assert.equal(calledUrl, "https://techblog-api.test/admin/manifest");
+    assert.equal(calledUrl, "https://techblog-api.test/api/v1/admin/manifest");
     assert.equal(calledInit?.method, "GET");
     assert.equal(calledInit?.cache, "no-store");
     assert.equal(new Headers(calledInit?.headers).get("authorization"), null);

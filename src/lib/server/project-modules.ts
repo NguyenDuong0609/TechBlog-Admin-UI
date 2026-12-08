@@ -1,6 +1,7 @@
 import "server-only";
 import { getProject, type ProjectId } from "@/config/projects";
 import { parseManifest, resolveModules } from "@/config/modules.meta";
+import { joinProjectApiUrl } from "@/lib/project-auth";
 
 interface CacheEntry {
   modules: string[];
@@ -92,8 +93,8 @@ async function fetchManifest(
   projectId: ProjectId,
   fetcher: Fetcher,
 ): Promise<string[]> {
-  const apiUrl = getProject(projectId).apiUrl.replace(/\/+$/, "");
-  const response = await fetcher(`${apiUrl}/admin/manifest`, {
+  const project = getProject(projectId);
+  const response = await fetcher(joinProjectApiUrl(project, "admin/manifest"), {
     method: "GET",
     cache: "no-store",
     signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS),

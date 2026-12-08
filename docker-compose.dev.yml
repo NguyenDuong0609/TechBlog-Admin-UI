@@ -8,7 +8,7 @@ services:
       dockerfile: Dockerfile.dev
     environment:
       - TECHBLOG_API_URL=${TECHBLOG_API_URL:-http://host.docker.internal:3000}
-      - FURNITURE_API_URL=${FURNITURE_API_URL:-http://host.docker.internal:3002}
+      - FURNITURE_API_URL=${FURNITURE_API_URL:-http://host.docker.internal:3000}
       - ADMIN_SESSION_SECRET=${SESSION_SECRET:?Set SESSION_SECRET in .env}
       - SESSION_SECRET=${SESSION_SECRET:?Set SESSION_SECRET in .env}
       - MANIFEST_TTL_SECONDS=${MANIFEST_TTL_SECONDS:-30}

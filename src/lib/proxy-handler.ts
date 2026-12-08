@@ -6,7 +6,10 @@ import {
   isKnownModule,
 } from "@/config/modules.meta";
 import type { AdminSession } from "@/lib/session";
-import { joinUrl, refreshProjectSession } from "@/lib/project-auth";
+import {
+  joinProjectApiUrl,
+  refreshProjectSession,
+} from "@/lib/project-auth";
 import { getProjectModules } from "@/lib/server/project-modules";
 
 type Fetcher = typeof fetch;
@@ -44,7 +47,7 @@ export async function handleApiProxy(
       ? undefined
       : await request.arrayBuffer();
   const upstreamUrl = buildUpstreamUrl(
-    project.apiUrl,
+    project,
     pathSegments,
     request.url,
   );
@@ -136,12 +139,21 @@ function isInvalidPathSegment(segment: string): boolean {
 }
 
 function buildUpstreamUrl(
-  apiUrl: string,
+  project: ReturnType<typeof getProject>,
   pathSegments: readonly string[],
   requestUrl: string,
 ): string {
+  // Infra endpoints (health, metrics) are intentionally outside the
+  // versioned /api/v1 prefix on the backend.
+  const upstreamProject =
+    pathSegments[0] === "health" || pathSegments[0] === "metrics"
+      ? { ...project, apiPrefix: "" }
+      : project;
   const url = new URL(
-    joinUrl(apiUrl, pathSegments.map(encodeURIComponent).join("/")),
+    joinProjectApiUrl(
+      upstreamProject,
+      pathSegments.map(encodeURIComponent).join("/"),
+    ),
   );
   url.search = new URL(requestUrl).search;
   return url.toString();
