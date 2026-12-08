@@ -1,0 +1,236 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Calculator, Edit2, Loader2, Plus, Trash2, Truck } from "lucide-react";
+import { PageHeader } from "@/components/common";
+import { PageWrapper } from "@/components/layout/PageWrapper";
+import { Badge, Button, Card, CardBody, Input, Modal } from "@/components/ui";
+import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
+import { furnitureApi } from "../api";
+import { formatMoney } from "../format";
+import { projectQueryKey } from "@/lib/query-keys";
+import { toast } from "@/lib/toast";
+
+interface ShippingRuleRecord {
+    id: number;
+    name: string;
+    minOrderValue: number | string;
+    maxOrderValue?: number | string | null;
+    fee: number | string;
+    freeAbove?: number | string | null;
+    isDefault?: boolean;
+}
+
+export default function FurnitureShippingRulesPage() {
+    const queryClient = useQueryClient();
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [editing, setEditing] = useState<ShippingRuleRecord | null>(null);
+    const [deleting, setDeleting] = useState<ShippingRuleRecord | null>(null);
+    const [form, setForm] = useState({
+        name: "",
+        minOrderValue: "0",
+        maxOrderValue: "",
+        fee: "30000",
+        freeAbove: "",
+        isDefault: false,
+    });
+
+    const [calcCity, setCalcCity] = useState("Hà Nội");
+    const [calcAmount, setCalcAmount] = useState("500000");
+    const [calcResult, setCalcResult] = useState<unknown>(null);
+
+    const listQuery = useQuery({
+        queryKey: projectQueryKey(["furniture", "shipping-rules"]),
+        queryFn: async () => (await furnitureApi.shippingRules.list()).data as ShippingRuleRecord[],
+    });
+
+    const saveMutation = useMutation({
+        mutationFn: async () => {
+            const payload: Record<string, unknown> = {
+                name: form.name.trim(),
+                minOrderValue: Number(form.minOrderValue || 0),
+                fee: Number(form.fee || 0),
+                isDefault: form.isDefault,
+                ...(form.maxOrderValue.trim() ? { maxOrderValue: Number(form.maxOrderValue) } : {}),
+                ...(form.freeAbove.trim() ? { freeAbove: Number(form.freeAbove) } : {}),
+            };
+            if (editing) return furnitureApi.shippingRules.update(editing.id, payload);
+            return furnitureApi.shippingRules.create(payload);
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["furniture", "shipping-rules"]) });
+            toast.success(editing ? "Shipping rule updated" : "Shipping rule created");
+            setIsFormOpen(false);
+        },
+        onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to save rule"),
+    });
+
+    const deleteMutation = useMutation({
+        mutationFn: (id: number) => furnitureApi.shippingRules.remove(id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["furniture", "shipping-rules"]) });
+            toast.success("Shipping rule deleted");
+            setDeleting(null);
+        },
+        onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to delete rule"),
+    });
+
+    const calcMutation = useMutation({
+        mutationFn: () =>
+            furnitureApi.shippingRules.calculate({
+                city: calcCity.trim(),
+                orderAmount: Number(calcAmount) || 0,
+            }),
+        onSuccess: (res) => setCalcResult(res.data),
+        onError: (err) => toast.error(err instanceof Error ? err.message : "Calculation failed"),
+    });
+
+    const rules = listQuery.data || [];
+
+    return (
+        <PageWrapper className="space-y-6">
+            <PageHeader
+                title="Shipping Rules"
+                description="Configure delivery fee tiers and free-shipping thresholds"
+                icon={Truck}
+                breadcrumbs={[
+                    { label: "Admin", href: "/admin/orders" },
+                    { label: "Shipping Rules" },
+                ]}
+                actions={
+                    <Button
+                        icon={Plus}
+                        onClick={() => {
+                            setEditing(null);
+                            setForm({
+                                name: "",
+                                minOrderValue: "0",
+                                maxOrderValue: "",
+                                fee: "30000",
+                                freeAbove: "",
+                                isDefault: false,
+                            });
+                            setIsFormOpen(true);
+                        }}
+                    >
+                        Add Rule
+                    </Button>
+                }
+            />
+
+            <Card>
+                <CardBody className="space-y-3">
+                    <h2 className="text-sm font-semibold text-slate-800">Shipping Calculator (`POST /shipping/calculate`)</h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                        <Input label="City" value={calcCity} onChange={(e) => setCalcCity(e.target.value)} fullWidth />
+                        <Input label="Order Amount (VND)" type="number" value={calcAmount} onChange={(e) => setCalcAmount(e.target.value)} fullWidth />
+                        <Button icon={Calculator} isLoading={calcMutation.isPending} onClick={() => calcMutation.mutate()}>
+                            Calculate Fee
+                        </Button>
+                    </div>
+                    {calcResult !== null && (
+                        <pre className="rounded-lg bg-slate-900 p-3 text-xs text-slate-100 overflow-auto">
+                            {JSON.stringify(calcResult, null, 2)}
+                        </pre>
+                    )}
+                </CardBody>
+            </Card>
+
+            <Card>
+                <CardBody>
+                    {listQuery.isLoading ? (
+                        <div className="flex h-40 items-center justify-center">
+                            <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+                        </div>
+                    ) : rules.length === 0 ? (
+                        <p className="py-10 text-center text-sm text-slate-400">No shipping rules configured.</p>
+                    ) : (
+                        <div className="divide-y divide-slate-100">
+                            {rules.map((r) => (
+                                <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-semibold text-slate-800">{r.name}</span>
+                                            {r.isDefault && <Badge variant="success" size="sm">Default</Badge>}
+                                        </div>
+                                        <p className="text-xs text-slate-500">
+                                            Min order: {formatMoney(r.minOrderValue)}
+                                            {r.maxOrderValue != null ? ` · Max: ${formatMoney(r.maxOrderValue)}` : ""}
+                                            {" · "}Fee: <strong>{formatMoney(r.fee)}</strong>
+                                            {r.freeAbove != null ? ` · Free above: ${formatMoney(r.freeAbove)}` : ""}
+                                        </p>
+                                    </div>
+                                    <div className="flex gap-1">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => {
+                                                setEditing(r);
+                                                setForm({
+                                                    name: r.name,
+                                                    minOrderValue: String(r.minOrderValue ?? 0),
+                                                    maxOrderValue: r.maxOrderValue != null ? String(r.maxOrderValue) : "",
+                                                    fee: String(r.fee ?? 0),
+                                                    freeAbove: r.freeAbove != null ? String(r.freeAbove) : "",
+                                                    isDefault: Boolean(r.isDefault),
+                                                });
+                                                setIsFormOpen(true);
+                                            }}
+                                        >
+                                            <Edit2 size={14} />
+                                        </Button>
+                                        <Button variant="ghost" size="sm" className="text-red-500 hover:bg-red-50" onClick={() => setDeleting(r)}>
+                                            <Trash2 size={14} />
+                                        </Button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </CardBody>
+            </Card>
+
+            <Modal
+                isOpen={isFormOpen}
+                onClose={() => setIsFormOpen(false)}
+                title={editing ? "Edit Shipping Rule" : "New Shipping Rule"}
+                footer={
+                    <div className="flex justify-end gap-2">
+                        <Button variant="ghost" onClick={() => setIsFormOpen(false)}>Cancel</Button>
+                        <Button isLoading={saveMutation.isPending} disabled={!form.name.trim()} onClick={() => saveMutation.mutate()}>
+                            {editing ? "Save Changes" : "Create Rule"}
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Input label="Rule Name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} fullWidth required />
+                    <Input label="Fee (VND)" type="number" value={form.fee} onChange={(e) => setForm((f) => ({ ...f, fee: e.target.value }))} fullWidth required />
+                    <Input label="Min Order Value" type="number" value={form.minOrderValue} onChange={(e) => setForm((f) => ({ ...f, minOrderValue: e.target.value }))} fullWidth />
+                    <Input label="Max Order Value (optional)" type="number" value={form.maxOrderValue} onChange={(e) => setForm((f) => ({ ...f, maxOrderValue: e.target.value }))} fullWidth />
+                    <Input label="Free Above (optional)" type="number" value={form.freeAbove} onChange={(e) => setForm((f) => ({ ...f, freeAbove: e.target.value }))} fullWidth />
+                    <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer pt-6">
+                        <input
+                            type="checkbox"
+                            checked={form.isDefault}
+                            onChange={(e) => setForm((f) => ({ ...f, isDefault: e.target.checked }))}
+                            className="h-4 w-4 accent-indigo-600"
+                        />
+                        Default rule
+                    </label>
+                </div>
+            </Modal>
+
+            <ConfirmDeleteModal
+                isOpen={!!deleting}
+                onClose={() => setDeleting(null)}
+                onConfirm={() => deleting && deleteMutation.mutate(deleting.id)}
+                title="Delete Shipping Rule"
+                itemName={deleting?.name}
+                isLoading={deleteMutation.isPending}
+            />
+        </PageWrapper>
+    );
+}
+
