@@ -67,7 +67,7 @@ test("proxy selects the backend from the session and forwards only bearer auth",
     }),
   );
 
-  assert.equal(calledUrl, "http://localhost:3000/posts?page=2");
+  assert.equal(calledUrl, "http://localhost:3000/api/v1/posts?page=2");
   assert.equal(
     new Headers(calledInit?.headers).get("authorization"),
     "Bearer tech-access",
@@ -122,16 +122,34 @@ test("proxy maps API namespaces from the module catalog", () => {
     "series",
     "tags",
     "comments",
-    "content-sources",
     "flash-cards-state",
     "topics",
     "settings",
-    "user-roles",
-    "permissions",
-    "audit",
   ]) {
     assert.equal(isProjectModuleAllowed("techblog", [path]), true, path);
     assert.equal(isProjectModuleAllowed("furniture", [path]), false, path);
+  }
+  for (const path of [
+    ["admin", "content-sources"],
+    ["admin", "user-roles"],
+    ["admin", "permissions"],
+    ["admin", "audit"],
+    ["admin", "posts"],
+    ["admin", "tags"],
+    ["admin", "topics"],
+    ["admin", "comments"],
+    ["admin", "settings"],
+  ]) {
+    assert.equal(
+      isProjectModuleAllowed("techblog", path),
+      true,
+      path.join("/"),
+    );
+    assert.equal(
+      isProjectModuleAllowed("furniture", path),
+      false,
+      path.join("/"),
+    );
   }
   assert.equal(isProjectModuleAllowed("furniture", ["admin", "categories"]), true);
   assert.equal(isProjectModuleAllowed("furniture", ["health"]), true);
@@ -153,7 +171,7 @@ test("proxy routes furniture requests only to the furniture backend", async () =
     }),
   );
 
-  assert.equal(calledUrl, "http://localhost:3002/orders");
+  assert.equal(calledUrl, "http://localhost:3000/api/v1/orders");
   assert.equal(result.response.status, 200);
 });
 
@@ -178,8 +196,8 @@ test("proxy refreshes once after 401 and retries with the new access token", asy
   );
 
   assert.equal(calls.length, 3);
-  assert.equal(calls[0].url, "http://localhost:3000/posts");
-  assert.equal(calls[1].url, "http://localhost:3000/auth/refresh");
+  assert.equal(calls[0].url, "http://localhost:3000/api/v1/posts");
+  assert.equal(calls[1].url, "http://localhost:3000/api/v1/auth/refresh");
   assert.equal(
     new Headers(calls[1].init?.headers).get("authorization"),
     "Bearer tech-refresh",
@@ -193,6 +211,51 @@ test("proxy refreshes once after 401 and retries with the new access token", asy
     accessToken: "new-access",
     refreshToken: "new-refresh",
   });
+  assert.equal(result.response.status, 200);
+});
+
+test("Furniture refresh uses its versioned endpoint and refresh-token body", async () => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const result = await handleApiProxy(
+    new Request("http://admin.test/api/proxy/orders"),
+    ["orders"],
+    {
+      projectId: "furniture",
+      accessToken: "expired-access",
+      refreshToken: "furniture-refresh",
+    },
+    withManifest("furniture", async (input, init) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.endsWith("/auth/refresh-token")) {
+        return Response.json({
+          accessToken: "fresh-access",
+          refreshToken: "fresh-refresh",
+        });
+      }
+      if (url.endsWith("/orders") && calls.length === 1) {
+        return Response.json({ message: "expired" }, { status: 401 });
+      }
+      return Response.json({ data: [] });
+    }),
+  );
+
+  assert.equal(calls.length, 3);
+  assert.equal(
+    calls[1].url,
+    "http://localhost:3000/api/v1/auth/refresh-token",
+  );
+  assert.equal(
+    new Headers(calls[1].init?.headers).get("content-type"),
+    "application/json",
+  );
+  assert.deepEqual(JSON.parse(String(calls[1].init?.body)), {
+    refreshToken: "furniture-refresh",
+  });
+  assert.equal(
+    new Headers(calls[2].init?.headers).get("authorization"),
+    "Bearer fresh-access",
+  );
   assert.equal(result.response.status, 200);
 });
 
