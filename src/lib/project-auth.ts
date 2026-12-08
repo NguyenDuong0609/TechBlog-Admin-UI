@@ -82,14 +82,23 @@ async function requestRefresh(
 ): Promise<AuthTokens | null> {
   const project = getProject(session.projectId);
   const adapter = PROJECT_AUTH_ADAPTERS[session.projectId];
+  const isFurniture = session.projectId === "furniture";
   let response: Response;
   try {
-    response = await fetcher(joinUrl(project.apiUrl, adapter.refreshPath), {
-      method: "POST",
-      headers: { Authorization: `Bearer ${session.refreshToken}` },
-      cache: "no-store",
-      redirect: "manual",
-    });
+    response = await fetcher(
+      joinProjectApiUrl(project, adapter.refreshPath),
+      {
+        method: "POST",
+        headers: isFurniture
+          ? { "Content-Type": "application/json" }
+          : { Authorization: `Bearer ${session.refreshToken}` },
+        ...(isFurniture
+          ? { body: JSON.stringify({ refreshToken: session.refreshToken }) }
+          : {}),
+        cache: "no-store",
+        redirect: "manual",
+      },
+    );
   } catch {
     return null;
   }

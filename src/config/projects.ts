@@ -111,11 +111,11 @@ export const PROJECT_AUTH_ADAPTERS = {
   furniture: {
     loginPath: "/auth/login",
     signUpPath: "/auth/register",
-    refreshPath: "/auth/refresh",
+    refreshPath: "/auth/refresh-token",
     logoutPath: "/auth/logout",
-    currentUserPath: "/auth/me",
-    passwordResetRequestPath: "/auth/password-reset/request",
-    passwordResetConfirmPath: "/auth/password-reset/confirm",
+    currentUserPath: "/auth/profile",
+    passwordResetRequestPath: "/auth/forgot-password",
+    passwordResetConfirmPath: "/auth/reset-password",
     mapLoginResponse: mapFurnitureTokens,
     mapRefreshResponse: mapFurnitureTokens,
     mapUserResponse: mapFurnitureUser,
@@ -197,9 +197,10 @@ function mapTechBlogUser(payload: unknown): ProjectUser | null {
 
 function mapFurnitureUser(payload: unknown): ProjectUser | null {
   const data = unwrapResponse(payload);
+  const id = isRecord(data) ? normalizeUserId(data.id) : null;
   if (
     !isRecord(data) ||
-    typeof data.id !== "string" ||
+    !id ||
     typeof data.email !== "string"
   ) {
     return null;
@@ -208,11 +209,23 @@ function mapFurnitureUser(payload: unknown): ProjectUser | null {
   return mapUserWithAdminModules(
     "furniture",
     data,
-    data.id,
+    id,
     data.email,
-    data.role,
+    data.role ?? getRoleFromRoles(data.roles),
     getPermissions(data),
   );
+}
+
+function normalizeUserId(value: unknown): string | null {
+  if (typeof value === "string" && value.length > 0) return value;
+  return typeof value === "number" && Number.isSafeInteger(value)
+    ? String(value)
+    : null;
+}
+
+function getRoleFromRoles(roles: unknown): unknown {
+  if (!Array.isArray(roles)) return null;
+  return roles.find((role) => roleName(role) === "admin") ?? roles[0] ?? null;
 }
 
 function mapUserWithAdminModules(

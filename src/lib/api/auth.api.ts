@@ -60,5 +60,25 @@ export const authApi = {
             password,
         });
     },
+
+    setupTwoFactor: async (password: string): Promise<ApiResponse<{ secret: string; otpauthUrl?: string; qrCodeDataUrl?: string }>> => {
+        return http.post("/proxy/auth/2fa/setup", { password });
+    },
+
+    enableTwoFactor: async (code: string): Promise<ApiResponse<{ enabled: boolean }>> => {
+        return http.post("/proxy/auth/2fa/enable", { code });
+    },
+
+    disableTwoFactor: async (password: string, code: string): Promise<ApiResponse<{ enabled: boolean }>> => {
+        return http.post("/proxy/auth/2fa/disable", { password, code });
+    },
+
+    requestEmailVerification: async (): Promise<ApiResponse<{ message?: string }>> => {
+        return http.post("/proxy/auth/email-verification/request");
+    },
+
+    confirmEmailVerification: async (token: string): Promise<ApiResponse<{ message?: string }>> => {
+        return http.post("/proxy/auth/email-verification/confirm", { token });
+    },
 };
 

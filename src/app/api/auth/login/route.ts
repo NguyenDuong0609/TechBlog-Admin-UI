@@ -5,7 +5,7 @@ import {
   PROJECT_AUTH_ADAPTERS,
 } from "@/config/projects";
 import { getProjectSelection, setSession } from "@/lib/session";
-import { joinUrl } from "@/lib/project-auth";
+import { joinProjectApiUrl } from "@/lib/project-auth";
 
 interface LoginBody {
   projectId?: unknown;
@@ -61,26 +61,32 @@ export async function POST(request: Request) {
 
   const project = getProject(selectedProjectId);
   const adapter = PROJECT_AUTH_ADAPTERS[selectedProjectId];
+  const isFurniture = selectedProjectId === "furniture";
   const payload = {
     email: body.email.trim(),
     password: body.password,
     ...(typeof body.twoFactorCode === "string" && body.twoFactorCode
-      ? { twoFactorCode: body.twoFactorCode }
+      ? isFurniture
+        ? { token: body.twoFactorCode }
+        : { twoFactorCode: body.twoFactorCode }
       : {}),
   };
 
   let upstream: Response;
   try {
-    upstream = await fetch(joinUrl(project.apiUrl, adapter.loginPath), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
+    upstream = await fetch(
+      joinProjectApiUrl(project, adapter.loginPath),
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+        redirect: "manual",
       },
-      body: JSON.stringify(payload),
-      cache: "no-store",
-      redirect: "manual",
-    });
+    );
   } catch {
     return NextResponse.json(
       { message: "Unable to reach the selected project's API" },
@@ -97,7 +103,10 @@ export async function POST(request: Request) {
   }
 
   const data = unwrapResponse(upstreamBody.json);
-  if (isRecord(data) && data.requiresTwoFactor === true) {
+  if (
+    isRecord(data) &&
+    (data.requiresTwoFactor === true || data.requires2FA === true)
+  ) {
     return NextResponse.json({
       data: {
         requiresTwoFactor: true,

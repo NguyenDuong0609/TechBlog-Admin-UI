@@ -4,7 +4,7 @@ import {
     isProjectId,
     PROJECT_AUTH_ADAPTERS,
 } from "@/config/projects";
-import { joinUrl } from "@/lib/project-auth";
+import { joinProjectApiUrl } from "@/lib/project-auth";
 
 interface PasswordResetBody {
     projectId?: unknown;
@@ -38,7 +38,14 @@ export async function POST(request: Request) {
         typeof body.password === "string"
     ) {
         path = adapter.passwordResetConfirmPath;
-        payload = { token: body.token, password: body.password };
+        payload =
+            body.projectId === "furniture"
+                ? {
+                    token: body.token,
+                    newPassword: body.password,
+                    confirmPassword: body.password,
+                }
+                : { token: body.token, password: body.password };
     } else {
         return NextResponse.json(
             { message: "Invalid password reset request" },
@@ -48,7 +55,7 @@ export async function POST(request: Request) {
 
     let upstream: Response;
     try {
-        upstream = await fetch(joinUrl(project.apiUrl, path), {
+        upstream = await fetch(joinProjectApiUrl(project, path), {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify(payload),

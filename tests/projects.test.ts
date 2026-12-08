@@ -9,6 +9,7 @@ import {
   PROJECT_AUTH_ADAPTERS,
   PROJECTS,
 } from "../src/config/projects";
+import { joinProjectApiUrl } from "../src/lib/project-auth";
 import { decodeSession, encodeSession } from "../src/lib/session";
 import {
   canAccessModule,
@@ -37,6 +38,13 @@ test("project fallback modules are derived from the module catalog", () => {
   assert.deepEqual(PROJECTS.furniture.modules, getDefaultProjectModules("furniture"));
   assert.deepEqual(getProject("techblog").modules, PROJECTS.techblog.modules);
   assert.deepEqual(getProject("furniture").modules, PROJECTS.furniture.modules);
+  assert.equal(getProject("furniture").apiPrefix, "/api/v1");
+  assert.equal(PROJECT_AUTH_ADAPTERS.furniture.currentUserPath, "/auth/profile");
+  assert.equal(PROJECT_AUTH_ADAPTERS.furniture.refreshPath, "/auth/refresh-token");
+  assert.equal(
+    joinProjectApiUrl(getProject("furniture"), "/auth/login"),
+    `${getProject("furniture").apiUrl}/api/v1/auth/login`,
+  );
   assert.throws(() => getProject("unknown"), /Unknown project/);
   assert.ok(Object.keys(MODULE_CATALOG).length > 0);
 });
@@ -71,10 +79,9 @@ test("TechBlog Admin receives catalog-derived UI permissions", () => {
 
 test("Furniture Admin receives permissions only for Furniture-eligible modules", () => {
   const user = PROJECT_AUTH_ADAPTERS.furniture.mapUserResponse({
-    id: "furniture-admin",
+    id: 42,
     email: "admin@example.com",
-    role: "Admin",
-    permissions: ["legacy:read"],
+    roles: [{ id: 1, name: "ADMIN" }],
   });
   const visible = getMenu("furniture", user?.permissions)
     .flatMap((group) => group.items.map((item) => item.key));
@@ -85,6 +92,7 @@ test("Furniture Admin receives permissions only for Furniture-eligible modules",
       (key) => getModuleDef(key)?.menu !== false,
     ),
   );
+  assert.equal(user?.id, "42");
   assert.equal(user?.permissions.includes("posts:read"), false);
 });
 

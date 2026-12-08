@@ -4,7 +4,7 @@ import {
     isProjectId,
     PROJECT_AUTH_ADAPTERS,
 } from "@/config/projects";
-import { joinUrl } from "@/lib/project-auth";
+import { joinProjectApiUrl } from "@/lib/project-auth";
 import { getProjectSelection, setSession } from "@/lib/session";
 
 interface SignUpBody {
@@ -56,19 +56,22 @@ export async function POST(request: Request) {
     const adapter = PROJECT_AUTH_ADAPTERS[selectedProjectId];
     let upstream: Response;
     try {
-        upstream = await fetch(joinUrl(project.apiUrl, adapter.signUpPath), {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({
-                first_name: body.first_name,
-                last_name: body.last_name,
-                email: body.email,
-                password: body.password,
-                ...(typeof body.username === "string" ? { username: body.username } : {}),
-            }),
-            cache: "no-store",
-            redirect: "manual",
-        });
+        upstream = await fetch(
+            joinProjectApiUrl(project, adapter.signUpPath),
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({
+                    first_name: body.first_name,
+                    last_name: body.last_name,
+                    email: body.email,
+                    password: body.password,
+                    ...(typeof body.username === "string" ? { username: body.username } : {}),
+                }),
+                cache: "no-store",
+                redirect: "manual",
+            },
+        );
     } catch {
         return NextResponse.json(
             { message: "Unable to reach the selected project's API" },

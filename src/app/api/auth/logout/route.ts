@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getProject, PROJECT_AUTH_ADAPTERS } from "@/config/projects";
 import { clearSession, getSession } from "@/lib/session";
-import { joinUrl } from "@/lib/project-auth";
+import { joinProjectApiUrl } from "@/lib/project-auth";
 
 export async function POST() {
   const session = await getSession();
@@ -10,10 +10,18 @@ export async function POST() {
     const adapter = PROJECT_AUTH_ADAPTERS[session.projectId];
     try {
       const response = await fetch(
-        joinUrl(project.apiUrl, adapter.logoutPath),
+        joinProjectApiUrl(project, adapter.logoutPath),
         {
           method: "POST",
-          headers: { Authorization: `Bearer ${session.refreshToken}` },
+          headers:
+            session.projectId === "furniture"
+              ? { "Content-Type": "application/json" }
+              : { Authorization: `Bearer ${session.refreshToken}` },
+          ...(session.projectId === "furniture"
+            ? {
+                body: JSON.stringify({ refreshToken: session.refreshToken }),
+              }
+            : {}),
           cache: "no-store",
           redirect: "manual",
         },

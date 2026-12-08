@@ -32,7 +32,14 @@ export const useAuthStore = create<AuthState>((set) => ({
     setAuth: (user, projectId, modules = [], home = null) =>
         set({ user, projectId, modules, home, isAuthenticated: true }),
     setModules: (modules, home = null) => set({ modules, home }),
-    setUser: (user) => set({ user, isAuthenticated: Boolean(user) }),
+    setUser: (user) =>
+        set((state) => ({
+            user:
+                user && !Array.isArray(user.permissions) && state.user?.permissions
+                    ? { ...user, permissions: state.user.permissions }
+                    : user,
+            isAuthenticated: Boolean(user),
+        })),
     logout: () =>
         set({
             user: null,
