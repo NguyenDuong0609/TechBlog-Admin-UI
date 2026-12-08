@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -27,7 +27,7 @@ import { Switch } from "@/components/shadcn/switch";
 import { useCreatePost, useUpdatePost } from "@/modules/techblog/posts/hooks/usePosts";
 import { useCategoryList } from "@/modules/techblog/categories/hooks/useCategories";
 import { useTagList } from "@/features/tags/hooks/useTags";
-import { cn } from "@/lib/utils";
+import { slugify } from "@/lib/utils";
 import { X } from "lucide-react";
 
 const postSchema = z.object({
@@ -53,6 +53,7 @@ interface ShadcnPostFormProps {
 }
 
 export function ShadcnPostForm({ post, onSuccess }: ShadcnPostFormProps) {
+    const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
     const createPost = useCreatePost();
     const updatePost = useUpdatePost();
     const { data: categories } = useCategoryList();
@@ -69,18 +70,6 @@ export function ShadcnPostForm({ post, onSuccess }: ShadcnPostFormProps) {
             tags: post?.tags?.map((t: any) => typeof t === 'string' ? t : t.id) || [],
         },
     });
-
-    // Auto-generate slug from title
-    const title = form.watch("title");
-    useEffect(() => {
-        if (!post && title) {
-            const slug = title
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, "-")
-                .replace(/(^-|-$)/g, "");
-            form.setValue("slug", slug, { shouldValidate: true });
-        }
-    }, [title, post, form]);
 
     async function onSubmit(values: z.infer<typeof postSchema>) {
         const payload = {
@@ -122,7 +111,19 @@ export function ShadcnPostForm({ post, onSuccess }: ShadcnPostFormProps) {
                             <FormItem>
                                 <FormLabel>Title</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="Post title..." {...field} />
+                                    <Input
+                                        placeholder="Post title..."
+                                        {...field}
+                                        onChange={(event) => {
+                                            const title = event.target.value;
+                                            field.onChange(event);
+                                            if (!slugManuallyEdited) {
+                                                form.setValue("slug", slugify(title), {
+                                                    shouldValidate: true,
+                                                });
+                                            }
+                                        }}
+                                    />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -135,7 +136,15 @@ export function ShadcnPostForm({ post, onSuccess }: ShadcnPostFormProps) {
                             <FormItem>
                                 <FormLabel>Slug</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="url-friendly-slug" {...field} />
+                                    <Input
+                                        placeholder="url-friendly-slug"
+                                        {...field}
+                                        onChange={(event) => {
+                                            const slug = event.target.value;
+                                            setSlugManuallyEdited(slug.trim().length > 0);
+                                            field.onChange(event);
+                                        }}
+                                    />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>

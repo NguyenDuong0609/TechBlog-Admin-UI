@@ -29,7 +29,9 @@ import { useEffect, useMemo, useState } from "react";
 
 interface RichTextEditorProps {
     content: TipTapDoc | Record<string, unknown> | string;
-    onChange: (content: TipTapDoc) => void;
+    onChange?: (content: TipTapDoc) => void;
+    onHtmlChange?: (html: string) => void;
+    outputFormat?: "json" | "html";
     className?: string;
     placeholder?: string;
 }
@@ -225,6 +227,8 @@ const EditorToolbar = ({ editor }: { editor: Editor | null }) => {
 export function RichTextEditor({
     content,
     onChange,
+    onHtmlChange,
+    outputFormat = "json",
     className,
     placeholder,
 }: RichTextEditorProps) {
@@ -234,7 +238,10 @@ export function RichTextEditor({
         setIsMounted(true);
     }, []);
 
-    const normalizedContent = useMemo(() => normalizeTipTapContent(content), [content]);
+    const normalizedContent = useMemo(
+        () => (outputFormat === "html" && typeof content === "string" ? content : normalizeTipTapContent(content)),
+        [content, outputFormat],
+    );
     const extensions = useMemo(() => createEditorExtensions(placeholder), [placeholder]);
 
     const editor = useEditor({
@@ -250,19 +257,26 @@ export function RichTextEditor({
             },
         },
         onUpdate: ({ editor: ed }) => {
-            onChange((ed.getJSON() as TipTapDoc) || EMPTY_TIPTAP_DOC);
+            onChange?.((ed.getJSON() as TipTapDoc) || EMPTY_TIPTAP_DOC);
+            onHtmlChange?.(ed.getHTML());
         },
     });
 
     // Sync content when loaded externally (e.g. EditPostPage fetching from API)
     useEffect(() => {
         if (!editor || editor.isFocused) return;
+        if (outputFormat === "html" && typeof normalizedContent === "string") {
+            if (normalizedContent !== editor.getHTML()) {
+                editor.commands.setContent(normalizedContent, { emitUpdate: false });
+            }
+            return;
+        }
         const incomingStr = JSON.stringify(normalizedContent);
         const currentStr = JSON.stringify(editor.getJSON());
         if (incomingStr !== currentStr) {
             editor.commands.setContent(normalizedContent, { emitUpdate: false });
         }
-    }, [normalizedContent, editor]);
+    }, [normalizedContent, editor, outputFormat]);
 
     if (!isMounted || !editor) {
         return (
@@ -277,7 +291,11 @@ export function RichTextEditor({
             <EditorToolbar editor={editor} />
             <EditorContent editor={editor} />
             <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
-                <span>TipTap JSON (jsonb) · H2 tự động tạo mục lục trên trang đọc bài</span>
+                <span>
+                    {outputFormat === "html"
+                        ? "Rich Text Editor (HTML)"
+                        : "TipTap JSON (jsonb) · H2 tự động tạo mục lục trên trang đọc bài"}
+                </span>
                 <span>Code block hỗ trợ YAML, Bash, TS, JS, JSON, SQL...</span>
             </div>
         </div>
