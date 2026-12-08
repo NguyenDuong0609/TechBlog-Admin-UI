@@ -12,7 +12,7 @@ const http: AxiosInstance = axios.create({
 
 http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     const url = config.url || "";
-    if (!url.startsWith("/auth/")) {
+    if (!url.startsWith("/auth/") && !url.startsWith("/proxy/")) {
         config.url = `/proxy${url.startsWith("/") ? url : `/${url}`}`;
     }
     return config;
