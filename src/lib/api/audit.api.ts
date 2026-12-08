@@ -29,5 +29,21 @@ export const auditApi = {
         limit: number;
         offset: number;
     }>> =>
-        http.get("/audit/events", { params: { limit: 50, offset: 0, ...params } }),
+        http.get("/admin/audit/events", { params: { limit: 50, offset: 0, ...params } }),
+
+    getByUser: async (userId: string, limit = 50, offset = 0): Promise<ApiResponse<{
+        items: AuditEventRecord[];
+        total: number;
+        limit: number;
+        offset: number;
+    }>> =>
+        http.get("/admin/audit/user", { params: { userId, limit, offset } }),
+
+    getByResource: async (resource: string, resourceId: string, limit = 50, offset = 0): Promise<ApiResponse<{
+        items: AuditEventRecord[];
+        total: number;
+        limit: number;
+        offset: number;
+    }>> =>
+        http.get("/admin/audit/resource", { params: { resource, resourceId, limit, offset } }),
 };

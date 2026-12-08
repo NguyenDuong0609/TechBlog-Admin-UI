@@ -1,6 +1,12 @@
 import http, { ApiResponse } from "@/lib/api/http";
 import type { FindAllResponse, NotificationItem } from "@/types/api";
 
+export interface NotificationPreference {
+    type: string;
+    inAppEnabled: boolean;
+    emailEnabled: boolean;
+}
+
 export const notificationsApi = {
     list: async (params?: {
         isRead?: boolean;
@@ -24,6 +30,18 @@ export const notificationsApi = {
 
     remove: async (id: string): Promise<ApiResponse<{ success: boolean }>> => {
         return http.delete(`/notifications/${id}`);
+    },
+
+    getPreferences: async (): Promise<ApiResponse<NotificationPreference[]>> => {
+        return http.get("/notifications/preferences");
+    },
+
+    updatePreference: async (data: {
+        type: string;
+        inAppEnabled?: boolean;
+        emailEnabled?: boolean;
+    }): Promise<ApiResponse<NotificationPreference>> => {
+        return http.patch("/notifications/preferences", data);
     },
 };
 

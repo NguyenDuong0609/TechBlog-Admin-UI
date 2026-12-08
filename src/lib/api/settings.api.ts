@@ -14,7 +14,7 @@ export const settingsApi = {
         key: string,
         data: { value: unknown; description?: string; isPublic?: boolean }
     ): Promise<ApiResponse<SettingItem>> => {
-        return http.put(`/settings/${encodeURIComponent(key)}`, data);
+        return http.put(`/admin/settings/${encodeURIComponent(key)}`, data);
     },
 };
 

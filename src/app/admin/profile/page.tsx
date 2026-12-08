@@ -1,22 +1,36 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/common";
 import { Card, CardBody, Button, Input, Avatar, Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { User, Save, Loader2, CheckCircle2, AlertCircle, Upload } from "lucide-react";
+import { User, Save, Loader2, CheckCircle2, AlertCircle, Upload, ShieldCheck, MailCheck } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { usersApi } from "@/modules/techblog/users/api";
+import { authApi } from "@/lib/api/auth.api";
 import { mediaApi } from "@/lib/api/media.api";
 import { toast } from "@/lib/toast";
 import { getUserFullName, getUserRoleName } from "@/types/api";
 
-export default function ProfilePage() {
+const FurnitureProfilePage = dynamic(
+    () => import("@/modules/furniture/pages/ProfilePage"),
+);
+
+function TechBlogProfilePage() {
     const { user, setUser } = useAuthStore();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
     const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+    // 2FA & Email Verification state
+    const [twoFactorPassword, setTwoFactorPassword] = useState("");
+    const [twoFactorSecret, setTwoFactorSecret] = useState<{ secret: string; otpauthUrl?: string; qrCodeDataUrl?: string } | null>(null);
+    const [twoFactorCode, setTwoFactorCode] = useState("");
+    const [twoFactorBusy, setTwoFactorBusy] = useState(false);
+    const [verifyToken, setVerifyToken] = useState("");
+    const [verifyBusy, setVerifyBusy] = useState(false);
 
     const [profile, setProfile] = useState({
         first_name: "",
@@ -35,7 +49,10 @@ export default function ProfilePage() {
             .getMe()
             .then((res) => {
                 const u = res.data;
-                setUser(u);
+                setUser({
+                    ...u,
+                    permissions: u.permissions ?? user?.permissions,
+                });
                 setProfile({
                     first_name: u.first_name || "",
                     last_name: u.last_name || "",
@@ -83,7 +100,10 @@ export default function ProfilePage() {
                     ...(profile.github ? { github: profile.github } : {}),
                 },
             });
-            setUser(res.data);
+            setUser({
+                ...res.data,
+                permissions: res.data.permissions ?? user?.permissions,
+            });
             setMessage({ type: "success", text: "Profile updated successfully." });
             toast.success("Profile updated successfully");
         } catch (err: unknown) {
@@ -276,7 +296,178 @@ export default function ProfilePage() {
                         </form>
                     </CardBody>
                 </Card>
+
+                <Card className="lg:col-span-3">
+                    <CardBody className="space-y-6">
+                        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                            <ShieldCheck className="w-5 h-5 text-indigo-600" />
+                            <h3 className="text-base font-semibold text-slate-800">Security & Verification</h3>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="space-y-3 p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                                <h4 className="text-sm font-semibold text-slate-800">Two-Factor Authentication (TOTP)</h4>
+                                <p className="text-xs text-slate-500">
+                                    Setup, enable, or disable authenticator-app 2FA for your account.
+                                </p>
+                                <Input
+                                    label="Current Password"
+                                    type="password"
+                                    value={twoFactorPassword}
+                                    onChange={(e) => setTwoFactorPassword(e.target.value)}
+                                    fullWidth
+                                />
+                                <div className="flex flex-wrap gap-2">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="secondary"
+                                        isLoading={twoFactorBusy}
+                                        disabled={!twoFactorPassword}
+                                        onClick={async () => {
+                                            setTwoFactorBusy(true);
+                                            try {
+                                                const res = await authApi.setupTwoFactor(twoFactorPassword);
+                                                setTwoFactorSecret(res.data);
+                                                toast.success("2FA secret generated. Scan or enter it in your authenticator app.");
+                                            } catch (err) {
+                                                toast.error(err instanceof Error ? err.message : "Failed to setup 2FA");
+                                            } finally {
+                                                setTwoFactorBusy(false);
+                                            }
+                                        }}
+                                    >
+                                        Generate Secret
+                                    </Button>
+                                </div>
+                                {twoFactorSecret && (
+                                    <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-2">
+                                        {twoFactorSecret.qrCodeDataUrl && (
+                                            <img src={twoFactorSecret.qrCodeDataUrl} alt="2FA QR Code" className="w-36 h-36" />
+                                        )}
+                                        <p className="text-xs font-mono break-all text-slate-700">
+                                            Secret: {twoFactorSecret.secret}
+                                        </p>
+                                    </div>
+                                )}
+                                <Input
+                                    label="6-digit TOTP Code"
+                                    placeholder="123456"
+                                    value={twoFactorCode}
+                                    onChange={(e) => setTwoFactorCode(e.target.value)}
+                                    fullWidth
+                                />
+                                <div className="flex flex-wrap gap-2">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        isLoading={twoFactorBusy}
+                                        disabled={!twoFactorCode.trim()}
+                                        onClick={async () => {
+                                            setTwoFactorBusy(true);
+                                            try {
+                                                await authApi.enableTwoFactor(twoFactorCode.trim());
+                                                toast.success("2FA enabled");
+                                                setTwoFactorCode("");
+                                                setTwoFactorSecret(null);
+                                            } catch (err) {
+                                                toast.error(err instanceof Error ? err.message : "Failed to enable 2FA");
+                                            } finally {
+                                                setTwoFactorBusy(false);
+                                            }
+                                        }}
+                                    >
+                                        Enable 2FA
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="danger"
+                                        isLoading={twoFactorBusy}
+                                        disabled={!twoFactorPassword || !twoFactorCode.trim()}
+                                        onClick={async () => {
+                                            setTwoFactorBusy(true);
+                                            try {
+                                                await authApi.disableTwoFactor(twoFactorPassword, twoFactorCode.trim());
+                                                toast.success("2FA disabled");
+                                                setTwoFactorCode("");
+                                            } catch (err) {
+                                                toast.error(err instanceof Error ? err.message : "Failed to disable 2FA");
+                                            } finally {
+                                                setTwoFactorBusy(false);
+                                            }
+                                        }}
+                                    >
+                                        Disable 2FA
+                                    </Button>
+                                </div>
+                            </div>
+
+                            <div className="space-y-3 p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                                <div className="flex items-center gap-2">
+                                    <MailCheck className="w-4 h-4 text-indigo-600" />
+                                    <h4 className="text-sm font-semibold text-slate-800">Email Verification</h4>
+                                </div>
+                                <p className="text-xs text-slate-500">
+                                    Request a verification email or confirm with a verification token.
+                                </p>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="secondary"
+                                    isLoading={verifyBusy}
+                                    onClick={async () => {
+                                        setVerifyBusy(true);
+                                        try {
+                                            await authApi.requestEmailVerification();
+                                            toast.success("Verification email sent");
+                                        } catch (err) {
+                                            toast.error(err instanceof Error ? err.message : "Failed to send verification email");
+                                        } finally {
+                                            setVerifyBusy(false);
+                                        }
+                                    }}
+                                >
+                                    Send Verification Email
+                                </Button>
+                                <div className="flex gap-2 pt-2">
+                                    <Input
+                                        placeholder="Paste verification token..."
+                                        value={verifyToken}
+                                        onChange={(e) => setVerifyToken(e.target.value)}
+                                        fullWidth
+                                    />
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        isLoading={verifyBusy}
+                                        disabled={!verifyToken.trim()}
+                                        onClick={async () => {
+                                            setVerifyBusy(true);
+                                            try {
+                                                await authApi.confirmEmailVerification(verifyToken.trim());
+                                                toast.success("Email verified");
+                                                setVerifyToken("");
+                                            } catch (err) {
+                                                toast.error(err instanceof Error ? err.message : "Verification failed");
+                                            } finally {
+                                                setVerifyBusy(false);
+                                            }
+                                        }}
+                                    >
+                                        Verify
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </CardBody>
+                </Card>
             </div>
         </div>
     );
+}
+
+export default function ProfilePage() {
+    const projectId = useAuthStore((state) => state.projectId);
+    return projectId === "furniture" ? <FurnitureProfilePage /> : <TechBlogProfilePage />;
 }

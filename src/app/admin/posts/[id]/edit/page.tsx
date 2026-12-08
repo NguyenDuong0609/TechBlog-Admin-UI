@@ -84,6 +84,7 @@ export default function EditPostPage() {
     const [saveError, setSaveError] = useState<string | null>(null);
     const [initialized, setInitialized] = useState(false);
     const [isDirty, setIsDirty] = useState(false);
+    const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
 
     const [formData, setFormData] = useState({
         title: "",
@@ -304,7 +305,7 @@ export default function EditPostPage() {
                                     setFormData((prev) => ({
                                         ...prev,
                                         title,
-                                        slug: prev.slug ? prev.slug : slugify(title),
+                                        slug: slugManuallyEdited ? prev.slug : slugify(title),
                                     }));
                                 }}
                                 fullWidth
@@ -313,7 +314,11 @@ export default function EditPostPage() {
                             <Input
                                 label="Slug"
                                 value={formData.slug}
-                                onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+                                onChange={(e) => {
+                                    const slug = e.target.value;
+                                    setSlugManuallyEdited(slug.trim().length > 0);
+                                    setFormData((prev) => ({ ...prev, slug }));
+                                }}
                                 fullWidth
                             />
                             <div className="space-y-1.5">

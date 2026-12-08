@@ -1,6 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
+import { useAuthStore } from "@/store/auth.store";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import {
@@ -25,7 +27,11 @@ import {
 } from "@/modules/techblog/categories/hooks/useCategories";
 import type { Category } from "@/types/api";
 
-export default function CategoriesPage() {
+const FurnitureCategoriesPage = dynamic(
+    () => import("@/modules/furniture/pages/CategoriesPage"),
+);
+
+function TechBlogCategoriesPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
@@ -337,4 +343,9 @@ export default function CategoriesPage() {
             />
         </PageWrapper>
     );
+}
+
+export default function CategoriesPage() {
+    const projectId = useAuthStore((state) => state.projectId);
+    return projectId === "furniture" ? <FurnitureCategoriesPage /> : <TechBlogCategoriesPage />;
 }

@@ -26,10 +26,10 @@ export const tagsApi = {
     },
 
     update: async (id: string, data: UpdateTagPayload): Promise<ApiResponse<Tag>> => {
-        return http.patch(`/tags/${id}`, data);
+        return http.patch(`/admin/tags/${id}`, data);
     },
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
-        return http.delete(`/tags/${id}`);
+        return http.delete(`/admin/tags/${id}`);
     },
 };

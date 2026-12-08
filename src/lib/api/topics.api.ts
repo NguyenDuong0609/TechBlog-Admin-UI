@@ -16,8 +16,8 @@ export interface TopicPayload {
 
 export const topicsApi = {
     getAll: async (): Promise<ApiResponse<FindAllResponse<Topic>>> => http.get("/topics"),
-    create: async (data: TopicPayload): Promise<ApiResponse<Topic>> => http.post("/topics", data),
+    create: async (data: TopicPayload): Promise<ApiResponse<Topic>> => http.post("/admin/topics", data),
     update: async (id: string, data: Partial<TopicPayload>): Promise<ApiResponse<Topic>> =>
-        http.patch(`/topics/${id}`, data),
-    delete: async (id: string): Promise<ApiResponse<void>> => http.delete(`/topics/${id}`),
+        http.patch(`/admin/topics/${id}`, data),
+    delete: async (id: string): Promise<ApiResponse<void>> => http.delete(`/admin/topics/${id}`),
 };

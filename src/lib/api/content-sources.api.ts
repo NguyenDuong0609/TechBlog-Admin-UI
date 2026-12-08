@@ -47,37 +47,48 @@ export interface ContentSourcePayload {
 }
 
 export const contentSourcesApi = {
-    getSources: async (): Promise<ApiResponse<ContentSource[]>> => http.get("/content-sources"),
+    getSources: async (): Promise<ApiResponse<ContentSource[]>> => http.get("/admin/content-sources"),
     createSource: async (data: ContentSourcePayload): Promise<ApiResponse<ContentSource>> =>
-        http.post("/content-sources", data),
+        http.post("/admin/content-sources", data),
     updateSource: async (id: string, data: Partial<ContentSourcePayload>): Promise<ApiResponse<ContentSource>> =>
-        http.patch(`/content-sources/${id}`, data),
-    deleteSource: async (id: string): Promise<ApiResponse<void>> => http.delete(`/content-sources/${id}`),
+        http.patch(`/admin/content-sources/${id}`, data),
+    deleteSource: async (id: string): Promise<ApiResponse<void>> => http.delete(`/admin/content-sources/${id}`),
     refreshSource: async (id: string): Promise<ApiResponse<{ jobId: string }>> =>
-        http.post(`/content-sources/${id}/refresh`),
+        http.post(`/admin/content-sources/${id}/refresh`),
     getJobStatus: async (jobId: string): Promise<ApiResponse<{
         id: string;
         state: string;
         progress: number | object;
         failedReason?: string | null;
-    }>> => http.get(`/content-sources/jobs/${jobId}`),
+    }>> => http.get(`/admin/content-sources/jobs/${jobId}`),
     searchViblo: async (params: {
         q?: string;
         author?: string;
         limit?: number;
         offset?: number;
     }): Promise<ApiResponse<{ items: VibloArticlePreview[]; total: number }>> =>
-        http.get("/content-sources/viblo/search", {
+        http.get("/admin/content-sources/viblo/search", {
             params,
         }),
     importVibloArticle: async (data: { externalId: string; articleUrl: string }) =>
-        http.post<ApiResponse<ExternalArticle>>("/content-sources/viblo/import", data),
+        http.post<ApiResponse<ExternalArticle>>("/admin/content-sources/viblo/import", data),
     getArticles: async (params: {
         status?: ExternalArticleStatus;
         offset?: number;
         limit?: number;
     }): Promise<ApiResponse<{ items: ExternalArticle[]; total: number }>> =>
-        http.get("/content-sources/articles", { params }),
+        http.get("/admin/content-sources/articles", { params }),
+    getSourceArticles: async (
+        sourceId: string,
+        params: {
+            status?: ExternalArticleStatus;
+            offset?: number;
+            limit?: number;
+        },
+    ): Promise<ApiResponse<{ items: ExternalArticle[]; total: number }>> =>
+        http.get(`/admin/content-sources/${sourceId}/articles`, { params }),
+    getArticle: async (articleId: string): Promise<ApiResponse<ExternalArticle & { content?: string | null }>> =>
+        http.get(`/admin/content-sources/articles/${articleId}`),
     createDraft: async (articleId: string) =>
-        http.post<ApiResponse<{ id: string }>>(`/content-sources/articles/${articleId}/create-draft`),
+        http.post<ApiResponse<{ id: string }>>(`/admin/content-sources/articles/${articleId}/create-draft`),
 };

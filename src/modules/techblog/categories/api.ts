@@ -21,14 +21,14 @@ export const categoriesApi = {
     },
 
     create: async (data: CreateCategoryPayload): Promise<ApiResponse<Category>> => {
-        return http.post("/categories", data);
+        return http.post("/admin/categories", data);
     },
 
     update: async (id: string, data: UpdateCategoryPayload): Promise<ApiResponse<Category>> => {
-        return http.patch(`/categories/${id}`, data);
+        return http.patch(`/admin/categories/${id}`, data);
     },
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
-        return http.delete(`/categories/${id}`);
+        return http.delete(`/admin/categories/${id}`);
     },
 };

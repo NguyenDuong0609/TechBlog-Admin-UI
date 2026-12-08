@@ -22,15 +22,24 @@ export default function AuditPage() {
         resourceId: "",
     });
     const [filters, setFilters] = useState<AuditFilters>({});
+    const [mode, setMode] = useState<"events" | "user" | "resource">("events");
     const [offset, setOffset] = useState(0);
 
     const eventsQuery = useQuery({
-        queryKey: projectQueryKey(["audit-events", filters, offset]),
-        queryFn: async () => (await auditApi.getEvents({
-            ...filters,
-            limit: PAGE_SIZE,
-            offset,
-        })).data,
+        queryKey: projectQueryKey(["audit-events", mode, filters, offset]),
+        queryFn: async () => {
+            if (mode === "user" && filters.userId) {
+                return (await auditApi.getByUser(filters.userId, PAGE_SIZE, offset)).data;
+            }
+            if (mode === "resource" && filters.resourceType && filters.resourceId) {
+                return (await auditApi.getByResource(filters.resourceType, filters.resourceId, PAGE_SIZE, offset)).data;
+            }
+            return (await auditApi.getEvents({
+                ...filters,
+                limit: PAGE_SIZE,
+                offset,
+            })).data;
+        },
     });
     const page = eventsQuery.data || { items: [] as AuditEventRecord[], total: 0 };
 
@@ -56,6 +65,25 @@ export default function AuditPage() {
                     { label: "Admin", href: "/admin/dashboard" },
                     { label: "Audit Logs" },
                 ]}
+                actions={
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                        {(["events", "user", "resource"] as const).map((m) => (
+                            <button
+                                key={m}
+                                type="button"
+                                onClick={() => {
+                                    setMode(m);
+                                    setOffset(0);
+                                }}
+                                className={`px-3 py-1.5 text-xs font-medium rounded-md transition ${
+                                    mode === m ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50"
+                                }`}
+                            >
+                                {m === "events" ? "All Events" : m === "user" ? "By User" : "By Resource"}
+                            </button>
+                        ))}
+                    </div>
+                }
             />
 
             <Card>

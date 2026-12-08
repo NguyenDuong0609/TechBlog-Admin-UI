@@ -4,20 +4,21 @@
 import { projectQueryKey } from "@/lib/query-keys";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpenCheck, Check, Clock3, Loader2, RotateCcw, Send } from "lucide-react";
+import { BookOpenCheck, Check, Clock3, Edit2, Loader2, Plus, RotateCcw, Send, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Button, Card, CardBody, Modal } from "@/components/ui";
+import { Button, Card, CardBody, Input, Modal } from "@/components/ui";
 import {
     flashCardsStateApi,
     type FlashCardStateItem,
     type FlashCardStateName,
     type FlashCardTransition,
 } from "@/lib/api/flash-cards-state.api";
+import { flashCardsApi, type FlashCardItem } from "@/lib/api/flash-cards.api";
 import { toast } from "@/lib/toast";
 import { formatDate } from "@/lib/utils";
 
-type ReviewAction = "approve" | "reject" | "publish";
+type ReviewAction = "submit" | "approve" | "reject" | "publish";
 const PAGE_SIZE = 50;
 
 const stateLabels: Record<FlashCardStateName, string> = {
@@ -46,11 +47,28 @@ function getErrorMessage(error: unknown) {
 
 export default function FlashCardReviewPage() {
     const queryClient = useQueryClient();
+    const [activeTab, setActiveTab] = useState<"workflow" | "library">("workflow");
     const [offset, setOffset] = useState(0);
     const [stateFilter, setStateFilter] = useState<FlashCardStateName | "">("");
     const [selectedCard, setSelectedCard] = useState<FlashCardStateItem | null>(null);
     const [pendingAction, setPendingAction] = useState<ReviewAction | null>(null);
     const [comment, setComment] = useState("");
+    const [isStateFormOpen, setIsStateFormOpen] = useState(false);
+    const [editingStateCard, setEditingStateCard] = useState<FlashCardStateItem | null>(null);
+    const [stateForm, setStateForm] = useState({ title: "", question: "", answer: "" });
+
+    // Library CRUD state
+    const [isLibModalOpen, setIsLibModalOpen] = useState(false);
+    const [editingLibCard, setEditingLibCard] = useState<FlashCardItem | null>(null);
+    const [libForm, setLibForm] = useState({
+        vocabulary: "",
+        definition: "",
+        meaning: "",
+        pronunciation: "",
+        examplesText: "",
+        imageUrl: "",
+    });
+    const [libImageFile, setLibImageFile] = useState<File | null>(null);
 
     const cardsQuery = useQuery({
         queryKey: projectQueryKey(["flash-card-states", offset]),
@@ -69,12 +87,83 @@ export default function FlashCardReviewPage() {
         enabled: Boolean(selectedCard),
     });
 
+    const libQuery = useQuery({
+        queryKey: projectQueryKey(["flash-cards-library"]),
+        queryFn: async () => {
+            const res = await flashCardsApi.getAll();
+            const d = res.data;
+            return Array.isArray(d) ? d : d?.items ?? [];
+        },
+        enabled: activeTab === "library",
+    });
+
+    const saveStateMutation = useMutation({
+        mutationFn: async () => {
+            if (editingStateCard) {
+                return flashCardsStateApi.update(editingStateCard.id, stateForm);
+            }
+            return flashCardsStateApi.create(stateForm);
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: projectQueryKey(["flash-card-states"]) });
+            toast.success(editingStateCard ? "Draft updated" : "Draft created");
+            setIsStateFormOpen(false);
+        },
+        onError: (err) => toast.error(getErrorMessage(err)),
+    });
+
+    const saveLibMutation = useMutation({
+        mutationFn: async () => {
+            const examples = libForm.examplesText
+                .split("\n")
+                .map((s) => s.trim())
+                .filter(Boolean);
+            if (editingLibCard) {
+                return flashCardsApi.update(editingLibCard.id, {
+                    vocabulary: libForm.vocabulary.trim(),
+                    definition: libForm.definition.trim(),
+                    meaning: libForm.meaning.trim(),
+                    pronunciation: libForm.pronunciation.trim() || undefined,
+                    examples,
+                });
+            }
+            const fd = new FormData();
+            fd.append("vocabulary", libForm.vocabulary.trim());
+            fd.append("definition", libForm.definition.trim());
+            fd.append("meaning", libForm.meaning.trim());
+            if (libForm.pronunciation.trim()) fd.append("pronunciation", libForm.pronunciation.trim());
+            examples.forEach((ex) => fd.append("examples", ex));
+            if (libImageFile) {
+                fd.append("image", libImageFile);
+            } else if (libForm.imageUrl.trim()) {
+                fd.append("image", libForm.imageUrl.trim());
+            }
+            return flashCardsApi.create(fd);
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: projectQueryKey(["flash-cards-library"]) });
+            toast.success(editingLibCard ? "Flash card updated" : "Flash card created");
+            setIsLibModalOpen(false);
+        },
+        onError: (err) => toast.error(getErrorMessage(err)),
+    });
+
+    const deleteLibMutation = useMutation({
+        mutationFn: (id: string) => flashCardsApi.delete(id),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: projectQueryKey(["flash-cards-library"]) });
+            toast.success("Flash card deleted");
+        },
+        onError: (err) => toast.error(getErrorMessage(err)),
+    });
+
     const actionMutation = useMutation({
         mutationFn: async ({ id, action, comment: actionComment }: {
             id: string;
             action: ReviewAction;
             comment: string;
         }) => {
+            if (action === "submit") return flashCardsStateApi.submit(id, actionComment || undefined);
             if (action === "approve") return flashCardsStateApi.approve(id, actionComment || undefined);
             if (action === "reject") return flashCardsStateApi.reject(id, actionComment);
             return flashCardsStateApi.publish(id, actionComment || undefined);
@@ -94,6 +183,7 @@ export default function FlashCardReviewPage() {
     const allCards = cardsQuery.data?.items || [];
     const cards = stateFilter ? allCards.filter((card) => card.state === stateFilter) : allCards;
     const allowed = allowedQuery.data || [];
+    const canSubmit = allowed.includes("in_review");
     const canApprove = allowed.includes("approved_one") || allowed.includes("approved_two");
     const canReject = allowed.includes("draft") && selectedCard?.state !== "draft";
     const canPublish = allowed.includes("published");
@@ -115,14 +205,138 @@ export default function FlashCardReviewPage() {
     return (
         <PageWrapper className="space-y-6">
             <PageHeader
-                title="Flash Card Review"
-                description="Review submissions and progress flash cards through approval and publishing"
+                title="Flash Cards"
+                description="Manage flash card drafts, review workflow, and vocabulary library"
                 icon={BookOpenCheck}
                 breadcrumbs={[
                     { label: "Admin", href: "/admin/dashboard" },
-                    { label: "Flash Card Review" },
+                    { label: "Flash Cards" },
                 ]}
+                actions={
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("workflow")}
+                                className={`px-3 py-1.5 text-xs font-medium rounded-md transition ${
+                                    activeTab === "workflow"
+                                        ? "bg-indigo-600 text-white"
+                                        : "text-slate-600 hover:bg-slate-50"
+                                }`}
+                            >
+                                Review Workflow
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("library")}
+                                className={`px-3 py-1.5 text-xs font-medium rounded-md transition ${
+                                    activeTab === "library"
+                                        ? "bg-indigo-600 text-white"
+                                        : "text-slate-600 hover:bg-slate-50"
+                                }`}
+                            >
+                                Flash Cards Library
+                            </button>
+                        </div>
+                        {activeTab === "workflow" ? (
+                            <Button
+                                size="sm"
+                                icon={Plus}
+                                onClick={() => {
+                                    setEditingStateCard(null);
+                                    setStateForm({ title: "", question: "", answer: "" });
+                                    setIsStateFormOpen(true);
+                                }}
+                            >
+                                New Draft
+                            </Button>
+                        ) : (
+                            <Button
+                                size="sm"
+                                icon={Plus}
+                                onClick={() => {
+                                    setEditingLibCard(null);
+                                    setLibForm({
+                                        vocabulary: "",
+                                        definition: "",
+                                        meaning: "",
+                                        pronunciation: "",
+                                        examplesText: "",
+                                        imageUrl: "",
+                                    });
+                                    setLibImageFile(null);
+                                    setIsLibModalOpen(true);
+                                }}
+                            >
+                                New Flash Card
+                            </Button>
+                        )}
+                    </div>
+                }
             />
+
+            {activeTab === "library" ? (
+                <Card>
+                    <CardBody>
+                        {libQuery.isLoading ? (
+                            <div className="flex h-40 items-center justify-center">
+                                <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
+                            </div>
+                        ) : libQuery.error ? (
+                            <p className="text-sm text-red-600">Unable to load flash cards: {getErrorMessage(libQuery.error)}</p>
+                        ) : (libQuery.data || []).length === 0 ? (
+                            <p className="py-10 text-center text-sm text-slate-400">No flash cards found.</p>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {(libQuery.data || []).map((item) => (
+                                    <div key={item.id} className="rounded-xl border border-slate-200 p-4 space-y-2">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div>
+                                                <h3 className="font-semibold text-slate-800">{item.vocabulary}</h3>
+                                                {item.pronunciation && (
+                                                    <p className="text-xs text-slate-400">{item.pronunciation}</p>
+                                                )}
+                                            </div>
+                                            <div className="flex gap-1">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => {
+                                                        setEditingLibCard(item);
+                                                        setLibForm({
+                                                            vocabulary: item.vocabulary,
+                                                            definition: item.definition,
+                                                            meaning: item.meaning,
+                                                            pronunciation: item.pronunciation || "",
+                                                            examplesText: (item.examples || []).join("\n"),
+                                                            imageUrl: item.image || "",
+                                                        });
+                                                        setLibImageFile(null);
+                                                        setIsLibModalOpen(true);
+                                                    }}
+                                                >
+                                                    <Edit2 size={14} />
+                                                </Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="text-red-500 hover:bg-red-50"
+                                                    onClick={() => deleteLibMutation.mutate(item.id)}
+                                                >
+                                                    <Trash2 size={14} />
+                                                </Button>
+                                            </div>
+                                        </div>
+                                        <p className="text-xs text-slate-600">{item.definition}</p>
+                                        <p className="text-xs font-medium text-indigo-700">{item.meaning}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </CardBody>
+                </Card>
+            ) : (
+            <>
 
             <Card>
                 <CardBody className="flex flex-wrap items-center justify-between gap-4">
@@ -314,6 +528,31 @@ export default function FlashCardReviewPage() {
                                     </>
                                 ) : (
                                     <div className="flex flex-wrap justify-end gap-2">
+                                        {selectedCard.state === "draft" && (
+                                            <Button
+                                                variant="outline"
+                                                icon={Edit2}
+                                                onClick={() => {
+                                                    setEditingStateCard(selectedCard);
+                                                    setStateForm({
+                                                        title: selectedCard.title,
+                                                        question: selectedCard.question,
+                                                        answer: selectedCard.answer,
+                                                    });
+                                                    setIsStateFormOpen(true);
+                                                }}
+                                            >
+                                                Edit Draft
+                                            </Button>
+                                        )}
+                                        {canSubmit && (
+                                            <Button
+                                                icon={Send}
+                                                onClick={() => setPendingAction("submit")}
+                                            >
+                                                Submit for Review
+                                            </Button>
+                                        )}
                                         {canReject && (
                                             <Button
                                                 variant="outline"
@@ -349,6 +588,130 @@ export default function FlashCardReviewPage() {
                         )}
                     </div>
                 )}
+            </Modal>
+            </>
+            )}
+
+            <Modal
+                isOpen={isStateFormOpen}
+                onClose={() => setIsStateFormOpen(false)}
+                title={editingStateCard ? "Edit Flash Card Draft" : "New Flash Card Draft"}
+            >
+                <div className="space-y-4">
+                    <Input
+                        label="Title"
+                        value={stateForm.title}
+                        onChange={(e) => setStateForm({ ...stateForm, title: e.target.value })}
+                        fullWidth
+                        required
+                    />
+                    <Input
+                        label="Question"
+                        value={stateForm.question}
+                        onChange={(e) => setStateForm({ ...stateForm, question: e.target.value })}
+                        fullWidth
+                        required
+                    />
+                    <Input
+                        label="Answer"
+                        value={stateForm.answer}
+                        onChange={(e) => setStateForm({ ...stateForm, answer: e.target.value })}
+                        fullWidth
+                        required
+                    />
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button variant="ghost" onClick={() => setIsStateFormOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            isLoading={saveStateMutation.isPending}
+                            disabled={!stateForm.title.trim() || !stateForm.question.trim() || !stateForm.answer.trim()}
+                            onClick={() => saveStateMutation.mutate()}
+                        >
+                            {editingStateCard ? "Save Draft" : "Create Draft"}
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
+
+            <Modal
+                isOpen={isLibModalOpen}
+                onClose={() => setIsLibModalOpen(false)}
+                title={editingLibCard ? "Edit Flash Card" : "New Flash Card"}
+            >
+                <div className="space-y-3">
+                    <Input
+                        label="Vocabulary"
+                        value={libForm.vocabulary}
+                        onChange={(e) => setLibForm({ ...libForm, vocabulary: e.target.value })}
+                        fullWidth
+                        required
+                    />
+                    <Input
+                        label="Definition"
+                        value={libForm.definition}
+                        onChange={(e) => setLibForm({ ...libForm, definition: e.target.value })}
+                        fullWidth
+                        required
+                    />
+                    <Input
+                        label="Meaning"
+                        value={libForm.meaning}
+                        onChange={(e) => setLibForm({ ...libForm, meaning: e.target.value })}
+                        fullWidth
+                        required
+                    />
+                    <Input
+                        label="Pronunciation (optional)"
+                        value={libForm.pronunciation}
+                        onChange={(e) => setLibForm({ ...libForm, pronunciation: e.target.value })}
+                        fullWidth
+                    />
+                    <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                            Examples (one per line)
+                        </label>
+                        <textarea
+                            rows={3}
+                            value={libForm.examplesText}
+                            onChange={(e) => setLibForm({ ...libForm, examplesText: e.target.value })}
+                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                        />
+                    </div>
+                    {!editingLibCard && (
+                        <>
+                            <Input
+                                label="Image URL (or upload file below)"
+                                value={libForm.imageUrl}
+                                onChange={(e) => setLibForm({ ...libForm, imageUrl: e.target.value })}
+                                fullWidth
+                            />
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    Upload Image
+                                </label>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => setLibImageFile(e.target.files?.[0] || null)}
+                                    className="text-xs text-slate-600"
+                                />
+                            </div>
+                        </>
+                    )}
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button variant="ghost" onClick={() => setIsLibModalOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            isLoading={saveLibMutation.isPending}
+                            disabled={!libForm.vocabulary.trim() || !libForm.definition.trim() || !libForm.meaning.trim()}
+                            onClick={() => saveLibMutation.mutate()}
+                        >
+                            {editingLibCard ? "Save Changes" : "Create Card"}
+                        </Button>
+                    </div>
+                </div>
             </Modal>
         </PageWrapper>
     );

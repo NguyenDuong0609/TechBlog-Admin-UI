@@ -31,7 +31,7 @@ export interface UpdateUserPayload {
 
 export const usersApi = {
     getAll: async (params?: QueryUsersParams): Promise<ApiResponse<FindAllResponse<User>>> => {
-        return http.get("/users", { params: { limit: 100, offset: 0, ...params } });
+        return http.get("/admin/users", { params: { limit: 100, offset: 0, ...params } });
     },
 
     getMe: async (): Promise<ApiResponse<User>> => {
@@ -47,7 +47,7 @@ export const usersApi = {
     },
 
     create: async (data: CreateUserPayload): Promise<ApiResponse<User>> => {
-        return http.post("/users", data);
+        return http.post("/admin/users", data);
     },
 
     update: async (id: string, data: UpdateUserPayload): Promise<ApiResponse<User>> => {
@@ -55,14 +55,18 @@ export const usersApi = {
     },
 
     updateRole: async (id: string, role: UserRoleName): Promise<ApiResponse<User>> => {
-        return http.patch(`/users/${id}/role`, { role });
+        return http.patch(`/admin/users/${id}/role`, { role });
     },
 
     updateStatus: async (id: string, isActive: boolean): Promise<ApiResponse<User>> => {
-        return http.patch(`/users/${id}/status`, { isActive });
+        return http.patch(`/admin/users/${id}/status`, { isActive });
     },
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
-        return http.delete(`/users/${id}`);
+        return http.delete(`/admin/users/${id}`);
+    },
+
+    uploadStudentCards: async (formData: FormData): Promise<ApiResponse<unknown>> => {
+        return http.post("/admin/users/student-cards", formData);
     },
 };

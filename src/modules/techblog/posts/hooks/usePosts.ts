@@ -314,3 +314,51 @@ export function useCancelSchedulePost() {
         onError: (err) => toast.error(getErrorMessage(err, "Failed to cancel schedule")),
     });
 }
+
+export function useRestorePost() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: string) => {
+            const response = await postsApi.restore(id);
+            return response.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["dashboard"]) });
+            toast.success("Post restored successfully");
+        },
+        onError: (err) => toast.error(getErrorMessage(err, "Failed to restore post")),
+    });
+}
+
+export function usePostReactions(postId: string, enabled = true) {
+    return useQuery({
+        queryKey: projectQueryKey(["posts", postId, "reactions"]),
+        queryFn: async () => {
+            const [countRes, meRes] = await Promise.all([
+                postsApi.getReactionCount(postId),
+                postsApi.getMyReaction(postId).catch(() => ({ data: { reacted: false } })),
+            ]);
+            return {
+                reactionCount: countRes.data?.reactionCount ?? 0,
+                reacted: Boolean(meRes.data?.reacted),
+            };
+        },
+        enabled: !!postId && enabled,
+    });
+}
+
+export function useToggleReaction() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ id, type = "like" }: { id: string; type?: string }) => {
+            const response = await postsApi.toggleReaction(id, type);
+            return response.data;
+        },
+        onSuccess: (_, variables) => {
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts", variables.id, "reactions"]) });
+            queryClient.invalidateQueries({ queryKey: projectQueryKey(["posts"]) });
+        },
+        onError: (err) => toast.error(getErrorMessage(err, "Failed to toggle reaction")),
+    });
+}

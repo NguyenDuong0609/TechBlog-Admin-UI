@@ -66,6 +66,8 @@ export default function ContentSourcesPage() {
     const [isSourceModalOpen, setIsSourceModalOpen] = useState(false);
     const [jobId, setJobId] = useState("");
     const [articleStatus, setArticleStatus] = useState<ExternalArticleStatus | "">("");
+    const [selectedSourceId, setSelectedSourceId] = useState<string>("");
+    const [previewArticleId, setPreviewArticleId] = useState<string | null>(null);
     const [articleOffset, setArticleOffset] = useState(0);
     const [queryInput, setQueryInput] = useState("");
     const [authorInput, setAuthorInput] = useState("");
@@ -85,15 +87,26 @@ export default function ContentSourcesPage() {
     const sources = sourcesQuery.data || [];
 
     const articlesQuery = useQuery({
-        queryKey: projectQueryKey(["external-articles", articleStatus, articleOffset]),
-        queryFn: async () => (await contentSourcesApi.getArticles({
-            status: articleStatus || undefined,
-            offset: articleOffset,
-            limit: ARTICLE_PAGE_SIZE,
-        })).data,
+        queryKey: projectQueryKey(["external-articles", selectedSourceId, articleStatus, articleOffset]),
+        queryFn: async () => {
+            const params = {
+                status: articleStatus || undefined,
+                offset: articleOffset,
+                limit: ARTICLE_PAGE_SIZE,
+            };
+            return selectedSourceId
+                ? (await contentSourcesApi.getSourceArticles(selectedSourceId, params)).data
+                : (await contentSourcesApi.getArticles(params)).data;
+        },
         enabled: activeTab === "articles",
     });
     const articlePage = articlesQuery.data;
+
+    const articleDetailQuery = useQuery({
+        queryKey: projectQueryKey(["external-article-detail", previewArticleId]),
+        queryFn: async () => (await contentSourcesApi.getArticle(previewArticleId!)).data,
+        enabled: Boolean(previewArticleId),
+    });
 
     const vibloQuery = useQuery({
         queryKey: projectQueryKey(["viblo-search", submittedSearch]),
@@ -345,6 +358,17 @@ export default function ContentSourcesPage() {
                                         >
                                             {source.enabled ? "Disable" : "Enable"}
                                         </Button>
+                                        <Button
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={() => {
+                                                setSelectedSourceId(source.id);
+                                                setArticleOffset(0);
+                                                setActiveTab("articles");
+                                            }}
+                                        >
+                                            Articles
+                                        </Button>
                                         <Button variant="ghost" size="sm" onClick={() => openSourceForm(source)}>
                                             <Pencil size={15} />
                                         </Button>
@@ -376,19 +400,36 @@ export default function ContentSourcesPage() {
                             <h2 className="font-semibold text-slate-800">External article review</h2>
                             <p className="mt-1 text-sm text-slate-500">Only imported articles can be turned into local drafts.</p>
                         </div>
-                        <select
-                            value={articleStatus}
-                            onChange={(event) => {
-                                setArticleStatus(event.target.value as ExternalArticleStatus | "");
-                                setArticleOffset(0);
-                            }}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                        >
-                            <option value="">All statuses</option>
-                            <option value="DISCOVERED">Discovered</option>
-                            <option value="IMPORTED">Imported</option>
-                            <option value="DRAFT_CREATED">Draft created</option>
-                        </select>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <select
+                                value={selectedSourceId}
+                                onChange={(event) => {
+                                    setSelectedSourceId(event.target.value);
+                                    setArticleOffset(0);
+                                }}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                            >
+                                <option value="">All sources</option>
+                                {sources.map((s) => (
+                                    <option key={s.id} value={s.id}>
+                                        {s.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <select
+                                value={articleStatus}
+                                onChange={(event) => {
+                                    setArticleStatus(event.target.value as ExternalArticleStatus | "");
+                                    setArticleOffset(0);
+                                }}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                            >
+                                <option value="">All statuses</option>
+                                <option value="DISCOVERED">Discovered</option>
+                                <option value="IMPORTED">Imported</option>
+                                <option value="DRAFT_CREATED">Draft created</option>
+                            </select>
+                        </div>
                     </CardBody>
                     {articlesQuery.isLoading ? (
                         <CardBody className="flex h-40 items-center justify-center">
@@ -408,6 +449,7 @@ export default function ContentSourcesPage() {
                                 <ArticleRow
                                     key={article.id}
                                     article={article}
+                                    onPreview={() => setPreviewArticleId(article.id)}
                                     onCreateDraft={() => createDraftMutation.mutate(article.id)}
                                     isCreatingDraft={createDraftMutation.isPending}
                                 />
@@ -585,16 +627,52 @@ export default function ContentSourcesPage() {
                     </div>
                 </form>
             </Modal>
+
+            <Modal
+                isOpen={Boolean(previewArticleId)}
+                onClose={() => setPreviewArticleId(null)}
+                title={articleDetailQuery.data?.title || "External Article"}
+                size="lg"
+            >
+                {articleDetailQuery.isLoading ? (
+                    <div className="flex h-36 items-center justify-center">
+                        <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
+                    </div>
+                ) : articleDetailQuery.data ? (
+                    <div className="space-y-3 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <StatusPill status={articleDetailQuery.data.status} />
+                            <span className="text-xs text-slate-500">
+                                {articleDetailQuery.data.authorName || "Unknown author"}
+                            </span>
+                        </div>
+                        {articleDetailQuery.data.description && (
+                            <p className="text-slate-600 italic">{articleDetailQuery.data.description}</p>
+                        )}
+                        {articleDetailQuery.data.content ? (
+                            <pre className="max-h-80 overflow-auto rounded-lg bg-slate-50 p-3 text-xs text-slate-700 whitespace-pre-wrap border border-slate-200">
+                                {articleDetailQuery.data.content}
+                            </pre>
+                        ) : (
+                            <p className="text-xs text-slate-400">
+                                Full content has not been imported yet.
+                            </p>
+                        )}
+                    </div>
+                ) : null}
+            </Modal>
         </PageWrapper>
     );
 }
 
 function ArticleRow({
     article,
+    onPreview,
     onCreateDraft,
     isCreatingDraft,
 }: {
     article: ExternalArticle;
+    onPreview: () => void;
     onCreateDraft: () => void;
     isCreatingDraft: boolean;
 }) {
@@ -622,6 +700,9 @@ function ArticleRow({
                 </a>
             </div>
             <div className="flex items-center gap-2">
+                <Button size="sm" variant="secondary" onClick={onPreview}>
+                    Inspect
+                </Button>
                 {article.status === "IMPORTED" && (
                     <Button size="sm" icon={Check} isLoading={isCreatingDraft} onClick={onCreateDraft}>
                         Create draft

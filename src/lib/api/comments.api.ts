@@ -18,8 +18,24 @@ export const commentsApi = {
         return http.post(`/comments/${commentId}/replies`, { postId, content });
     },
 
+    update: async (commentId: string, content: string): Promise<ApiResponse<CommentNode>> => {
+        return http.patch(`/comments/${commentId}`, { content });
+    },
+
+    getAncestors: async (commentId: string): Promise<ApiResponse<CommentNode[]>> => {
+        return http.get(`/comments/${commentId}/ancestors`);
+    },
+
+    getDescendants: async (commentId: string): Promise<ApiResponse<CommentNode[]>> => {
+        return http.get(`/comments/${commentId}/descendants`);
+    },
+
     hide: async (commentId: string, reason?: string): Promise<ApiResponse<CommentNode>> => {
-        return http.post(`/comments/${commentId}/hide`, { reason });
+        return http.post(`/admin/comments/${commentId}/hide`, { reason });
+    },
+
+    unhide: async (commentId: string): Promise<ApiResponse<CommentNode>> => {
+        return http.patch(`/admin/comments/${commentId}/unhide`);
     },
 
     delete: async (commentId: string): Promise<ApiResponse<void>> => {

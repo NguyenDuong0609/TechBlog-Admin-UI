@@ -39,6 +39,12 @@ export const flashCardsStateApi = {
         limit: number;
         offset: number;
     }>> => http.get("/flash-cards-state", { params: { limit, offset } }),
+    create: async (data: { title: string; question: string; answer: string }): Promise<ApiResponse<FlashCardStateItem>> =>
+        http.post("/flash-cards-state", data),
+    update: async (id: string, data: { title?: string; question?: string; answer?: string }): Promise<ApiResponse<FlashCardStateItem>> =>
+        http.patch(`/flash-cards-state/${id}`, data),
+    submit: async (id: string, comment?: string): Promise<ApiResponse<FlashCardStateItem>> =>
+        http.post(`/flash-cards-state/${id}/submit`, { comment }),
     getAllowedTransitions: async (id: string): Promise<ApiResponse<FlashCardStateName[]>> =>
         http.get(`/flash-cards-state/${id}/allowed-transitions`),
     getTransitionHistory: async (id: string): Promise<ApiResponse<FlashCardTransition[]>> =>

@@ -35,11 +35,20 @@ import {
     AlertTriangle,
     Calendar,
     CalendarX,
+    RotateCcw,
+    Heart,
+    Link2,
+    FileCode2,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { projectQueryKey } from "@/lib/query-keys";
+import { postsApi } from "@/modules/techblog/posts/api";
+import { toast } from "@/lib/toast";
 import {
     usePostList,
     usePaginatedPostList,
     useDeletePost,
+    useRestorePost,
     useSubmitPost,
     usePublishPost,
     useArchivePost,
@@ -48,6 +57,8 @@ import {
     usePendingPostCount,
     useSchedulePost,
     useCancelSchedulePost,
+    usePostReactions,
+    useToggleReaction,
 } from "@/modules/techblog/posts/hooks/usePosts";
 import { useReviewMode } from "@/providers/ReviewModeProvider";
 import { useAuthStore } from "@/store/auth.store";
@@ -101,6 +112,54 @@ export default function PostsPage() {
     const rejectPostMutation = useRejectPost();
     const schedulePostMutation = useSchedulePost();
     const cancelScheduleMutation = useCancelSchedulePost();
+    const restorePostMutation = useRestorePost();
+    const toggleReactionMutation = useToggleReaction();
+
+    const [previewPostId, setPreviewPostId] = useState<string | null>(null);
+    const [tokenInput, setTokenInput] = useState("");
+    const [isTokenModalOpen, setIsTokenModalOpen] = useState(false);
+    const [tokenPreviewPost, setTokenPreviewPost] = useState<Post | null>(null);
+    const [isLoadingToken, setIsLoadingToken] = useState(false);
+    const [sitemapXml, setSitemapXml] = useState<string | null>(null);
+    const [isLoadingSitemap, setIsLoadingSitemap] = useState(false);
+
+    const { data: previewPost, isLoading: isPreviewLoading } = useQuery({
+        queryKey: projectQueryKey(["posts", previewPostId, "preview"]),
+        queryFn: async () => (await postsApi.getPreview(previewPostId!)).data,
+        enabled: !!previewPostId,
+    });
+    const { data: reactions } = usePostReactions(previewPostId || "", !!previewPostId);
+    const { data: relatedPosts = [] } = useQuery({
+        queryKey: projectQueryKey(["posts", previewPost?.slug, "related"]),
+        queryFn: async () => (await postsApi.getRelated(previewPost!.slug, 4)).data || [],
+        enabled: !!previewPost?.slug,
+    });
+
+    const handleLoadTokenPreview = async () => {
+        if (!tokenInput.trim()) return;
+        setIsLoadingToken(true);
+        try {
+            const res = await postsApi.getPreviewByToken(tokenInput.trim());
+            setTokenPreviewPost(res.data);
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Invalid or expired preview token");
+            setTokenPreviewPost(null);
+        } finally {
+            setIsLoadingToken(false);
+        }
+    };
+
+    const handleOpenSitemap = async () => {
+        setIsLoadingSitemap(true);
+        try {
+            const res = await postsApi.getSitemap();
+            setSitemapXml(typeof res.data === "string" ? res.data : JSON.stringify(res.data, null, 2));
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to load sitemap");
+        } finally {
+            setIsLoadingSitemap(false);
+        }
+    };
     const { data: pendingCountData } = usePendingPostCount(isAdmin);
 
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -333,6 +392,24 @@ export default function PostsPage() {
                             <Archive size={15} className="text-slate-500" />
                         </Button>
                     )}
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Preview & Reactions"
+                        onClick={() => setPreviewPostId(post.id)}
+                    >
+                        <Eye size={15} className="text-indigo-600" />
+                    </Button>
+                    {!isReviewMode && Boolean((post as Post & { deletedAt?: string | null }).deletedAt) && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Restore deleted post"
+                            onClick={() => restorePostMutation.mutate(post.id)}
+                        >
+                            <RotateCcw size={15} className="text-emerald-600" />
+                        </Button>
+                    )}
                     <Link href={`/admin/posts/${post.id}/edit`}>
                         <Button variant="ghost" size="sm" title="Edit">
                             <Edit size={15} />
@@ -384,9 +461,32 @@ export default function PostsPage() {
                     { label: "Posts" },
                 ]}
                 actions={
-                    <Link href="/admin/posts/create">
-                        <Button icon={Plus}>New Post</Button>
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={Link2}
+                            onClick={() => {
+                                setTokenPreviewPost(null);
+                                setTokenInput("");
+                                setIsTokenModalOpen(true);
+                            }}
+                        >
+                            Preview Token
+                        </Button>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={FileCode2}
+                            isLoading={isLoadingSitemap}
+                            onClick={handleOpenSitemap}
+                        >
+                            Sitemap
+                        </Button>
+                        <Link href="/admin/posts/create">
+                            <Button icon={Plus}>New Post</Button>
+                        </Link>
+                    </div>
                 }
             />
 
@@ -572,6 +672,99 @@ export default function PostsPage() {
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     />
                 </div>
+            </Modal>
+
+            <Modal
+                isOpen={!!previewPostId}
+                onClose={() => setPreviewPostId(null)}
+                title={previewPost?.title || "Post Preview"}
+                size="lg"
+            >
+                {isPreviewLoading ? (
+                    <div className="flex h-40 items-center justify-center">
+                        <Loader2 className="w-6 h-6 text-indigo-600 animate-spin" />
+                    </div>
+                ) : previewPost ? (
+                    <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                            <div className="flex items-center gap-2">
+                                <Badge variant={statusBadgeMap[previewPost.status] ?? "default"}>{previewPost.status}</Badge>
+                                <span className="text-xs text-slate-400 font-mono">/{previewPost.slug}</span>
+                            </div>
+                            <Button
+                                variant={reactions?.reacted ? "primary" : "secondary"}
+                                size="sm"
+                                icon={Heart}
+                                isLoading={toggleReactionMutation.isPending}
+                                onClick={() => toggleReactionMutation.mutate({ id: previewPost.id })}
+                            >
+                                {reactions?.reacted ? "Liked" : "Like"} ({reactions?.reactionCount ?? 0})
+                            </Button>
+                        </div>
+                        {previewPost.excerpt && (
+                            <p className="text-sm text-slate-600 italic">{previewPost.excerpt}</p>
+                        )}
+                        {relatedPosts.length > 0 && (
+                            <div className="pt-3 border-t border-slate-100 space-y-2">
+                                <p className="text-xs font-semibold uppercase text-slate-500">Related Posts</p>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    {relatedPosts.map((rp) => (
+                                        <Link
+                                            key={rp.id}
+                                            href={`/admin/posts/${rp.id}/edit`}
+                                            className="p-2.5 rounded-lg border border-slate-200 hover:border-indigo-300 text-xs font-medium text-slate-700 truncate"
+                                        >
+                                            {rp.title}
+                                        </Link>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                ) : null}
+            </Modal>
+
+            <Modal
+                isOpen={isTokenModalOpen}
+                onClose={() => setIsTokenModalOpen(false)}
+                title="Preview Post by Signed Token"
+                size="lg"
+            >
+                <div className="space-y-4">
+                    <div className="flex gap-2">
+                        <Input
+                            placeholder="Paste signed preview token..."
+                            value={tokenInput}
+                            onChange={(e) => setTokenInput(e.target.value)}
+                            fullWidth
+                        />
+                        <Button onClick={handleLoadTokenPreview} isLoading={isLoadingToken}>
+                            Load
+                        </Button>
+                    </div>
+                    {tokenPreviewPost && (
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                            <div className="flex items-center justify-between">
+                                <h4 className="font-semibold text-slate-800">{tokenPreviewPost.title}</h4>
+                                <Badge variant={statusBadgeMap[tokenPreviewPost.status] ?? "default"}>{tokenPreviewPost.status}</Badge>
+                            </div>
+                            {tokenPreviewPost.excerpt && (
+                                <p className="text-sm text-slate-600">{tokenPreviewPost.excerpt}</p>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </Modal>
+
+            <Modal
+                isOpen={sitemapXml !== null}
+                onClose={() => setSitemapXml(null)}
+                title="SEO Sitemap XML"
+                size="lg"
+            >
+                <pre className="max-h-96 overflow-auto p-3 rounded-lg bg-slate-900 text-slate-100 text-xs font-mono whitespace-pre-wrap">
+                    {sitemapXml}
+                </pre>
             </Modal>
         </PageWrapper>
     );

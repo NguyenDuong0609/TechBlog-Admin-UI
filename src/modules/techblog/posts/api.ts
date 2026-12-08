@@ -38,7 +38,7 @@ export type UpdatePostPayload = Partial<CreatePostPayload>;
 
 export const postsApi = {
     getAllAdmin: async (params?: QueryPostsParams): Promise<ApiResponse<FindAllResponse<Post>>> => {
-        return http.get("/posts/admin", { params: { limit: 100, offset: 0, ...params } });
+        return http.get("/admin/posts", { params: { limit: 100, offset: 0, ...params } });
     },
 
     getMyPosts: async (params?: QueryPostsParams): Promise<ApiResponse<FindAllResponse<Post>>> => {
@@ -78,7 +78,7 @@ export const postsApi = {
     },
 
     publish: async (id: string): Promise<ApiResponse<Post>> => {
-        return http.post(`/posts/${id}/publish`);
+        return http.post(`/admin/posts/${id}/publish`);
     },
 
     archive: async (id: string): Promise<ApiResponse<Post>> => {
@@ -86,15 +86,15 @@ export const postsApi = {
     },
 
     approve: async (id: string): Promise<ApiResponse<Post>> => {
-        return http.post(`/posts/${id}/approve`);
+        return http.post(`/admin/posts/${id}/approve`);
     },
 
     reject: async (id: string, reason: string): Promise<ApiResponse<Post>> => {
-        return http.post(`/posts/${id}/reject`, { reason });
+        return http.post(`/admin/posts/${id}/reject`, { reason });
     },
 
     getPendingCount: async (): Promise<ApiResponse<{ count: number }>> => {
-        return http.get("/posts/admin/pending-count");
+        return http.get("/admin/posts/pending-count");
     },
 
     getModerationLogs: async (id: string): Promise<ApiResponse<PostModerationLog[]>> => {
@@ -113,15 +113,43 @@ export const postsApi = {
         return http.get(`/posts/${id}/preview`);
     },
 
+    getPreviewByToken: async (token: string): Promise<ApiResponse<Post>> => {
+        return http.get(`/posts/preview/${encodeURIComponent(token)}`);
+    },
+
+    searchPublic: async (params?: QueryPostsParams): Promise<ApiResponse<FindAllResponse<Post>>> => {
+        return http.get("/posts/search", { params: { limit: 20, offset: 0, ...params } });
+    },
+
+    getRelated: async (slug: string, limit = 5): Promise<ApiResponse<Post[]>> => {
+        return http.get(`/posts/${encodeURIComponent(slug)}/related`, { params: { limit } });
+    },
+
+    getSitemap: async (): Promise<ApiResponse<string>> => {
+        return http.get("/posts/sitemap.xml");
+    },
+
+    toggleReaction: async (id: string, type = "like"): Promise<ApiResponse<{ reacted: boolean; type?: string; reactionCount?: number }>> => {
+        return http.post(`/posts/${id}/reactions`, { type });
+    },
+
+    getMyReaction: async (id: string): Promise<ApiResponse<{ reacted: boolean; type?: string }>> => {
+        return http.get(`/posts/${id}/reactions/me`);
+    },
+
+    getReactionCount: async (id: string): Promise<ApiResponse<{ reactionCount: number }>> => {
+        return http.get(`/posts/${id}/reactions/count`);
+    },
+
     createPreviewToken: async (id: string): Promise<ApiResponse<{ token: string; expiresAt: string }>> => {
         return http.post(`/posts/${id}/preview-token`);
     },
 
     schedule: async (id: string, scheduledAt: string): Promise<ApiResponse<Post>> => {
-        return http.post(`/posts/${id}/schedule`, { scheduledAt });
+        return http.post(`/admin/posts/${id}/schedule`, { scheduledAt });
     },
 
     cancelSchedule: async (id: string): Promise<ApiResponse<Post>> => {
-        return http.post(`/posts/${id}/cancel-schedule`);
+        return http.post(`/admin/posts/${id}/cancel-schedule`);
     },
 };

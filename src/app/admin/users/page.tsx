@@ -1,6 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
+import { useAuthStore } from "@/store/auth.store";
+
+const FurnitureCustomersPage = dynamic(
+    () => import("@/modules/furniture/pages/CustomersPage"),
+);
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import {
@@ -18,7 +24,9 @@ import {
 } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
 import { formatDate } from "@/lib/utils";
-import { Users, Plus, Search, Edit, Trash2, Loader2, Lock, Unlock, AlertCircle } from "lucide-react";
+import { Users, Plus, Search, Edit, Trash2, Loader2, Lock, Unlock, AlertCircle, Upload } from "lucide-react";
+import { usersApi } from "@/modules/techblog/users/api";
+import { toast } from "@/lib/toast";
 import {
     usePaginatedUserList,
     useCreateUser,
@@ -45,7 +53,7 @@ const statusOptions = [
     { value: "inactive", label: "Locked" },
 ];
 
-export default function UsersPage() {
+function TechBlogUsersPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [roleFilter, setRoleFilter] = useState("all");
     const [statusFilter, setStatusFilter] = useState("all");
@@ -70,6 +78,9 @@ export default function UsersPage() {
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    const [isStudentCardsOpen, setIsStudentCardsOpen] = useState(false);
+    const [studentCardFiles, setStudentCardFiles] = useState<File[]>([]);
+    const [uploadingCards, setUploadingCards] = useState(false);
     const [editingUser, setEditingUser] = useState<User | null>(null);
     const [deletingUser, setDeletingUser] = useState<User | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
@@ -284,9 +295,21 @@ export default function UsersPage() {
                     { label: "Users" },
                 ]}
                 actions={
-                    <Button icon={Plus} onClick={handleOpenCreate}>
-                        Add User
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button
+                            variant="secondary"
+                            icon={Upload}
+                            onClick={() => {
+                                setStudentCardFiles([]);
+                                setIsStudentCardsOpen(true);
+                            }}
+                        >
+                            Student Cards
+                        </Button>
+                        <Button icon={Plus} onClick={handleOpenCreate}>
+                            Add User
+                        </Button>
+                    </div>
                 }
             />
 
@@ -444,6 +467,57 @@ export default function UsersPage() {
                 message={`Are you sure you want to delete "${getUserFullName(deletingUser)}"?`}
                 isLoading={deleteUserMutation.isPending}
             />
+
+            <Modal
+                isOpen={isStudentCardsOpen}
+                onClose={() => setIsStudentCardsOpen(false)}
+                title="Upload Student Cards"
+                footer={
+                    <div className="flex justify-end gap-2">
+                        <Button variant="ghost" onClick={() => setIsStudentCardsOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            isLoading={uploadingCards}
+                            disabled={studentCardFiles.length === 0}
+                            onClick={async () => {
+                                setUploadingCards(true);
+                                try {
+                                    const fd = new FormData();
+                                    studentCardFiles.forEach((f) => fd.append("files", f));
+                                    await usersApi.uploadStudentCards(fd);
+                                    toast.success("Student cards uploaded");
+                                    setIsStudentCardsOpen(false);
+                                } catch (err) {
+                                    toast.error(err instanceof Error ? err.message : "Failed to upload student cards");
+                                } finally {
+                                    setUploadingCards(false);
+                                }
+                            }}
+                        >
+                            Upload ({studentCardFiles.length})
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-3">
+                    <p className="text-xs text-slate-500">
+                        Select one or more student card images to upload via `/admin/users/student-cards`.
+                    </p>
+                    <input
+                        type="file"
+                        multiple
+                        accept="image/*"
+                        onChange={(e) => setStudentCardFiles(Array.from(e.target.files || []))}
+                        className="block w-full text-sm text-slate-600"
+                    />
+                </div>
+            </Modal>
         </PageWrapper>
     );
+}
+
+export default function UsersPage() {
+    const projectId = useAuthStore((s) => s.projectId);
+    return projectId === "furniture" ? <FurnitureCustomersPage /> : <TechBlogUsersPage />;
 }
