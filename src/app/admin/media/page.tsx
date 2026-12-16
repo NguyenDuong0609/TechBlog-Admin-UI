@@ -243,7 +243,7 @@ export default function MediaLibraryPage() {
                                             exit="exit"
                                             className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col shadow-2xs hover:border-slate-300 transition-colors"
                                         >
-                                            <div className="h-36 bg-slate-100 flex items-center justify-center overflow-hidden border-b border-slate-100">
+                                            <div className="h-36 bg-slate-100 flex items-center justify-center overflow-hidden border-b border-slate-200">
                                                 {isImage && item.url ? (
                                                     // eslint-disable-next-line @next/next/no-img-element
                                                     <img
@@ -270,7 +270,7 @@ export default function MediaLibraryPage() {
                                                         <span className="font-mono truncate max-w-[120px]">{item.id.slice(0, 8)}</span>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-100">
+                                                <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-200">
                                                     {item.url ? (
                                                         <Button
                                                             size="sm"

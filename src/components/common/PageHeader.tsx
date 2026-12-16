@@ -54,16 +54,16 @@ export function PageHeader({
                         <div
                             className={cn(
                                 "p-2.5 rounded-xl",
-                                "bg-white border border-slate-200/60 shadow-sm"
+                                "bg-gradient-to-br from-indigo-600 to-indigo-700 text-white shadow-sm shadow-indigo-500/25"
                             )}
                         >
-                            <Icon className="w-5 h-5 text-indigo-600" />
+                            <Icon className="w-5 h-5" />
                         </div>
                     )}
                     <div>
                         <h1 className="text-2xl font-bold text-slate-900 leading-none">{title}</h1>
                         {description && (
-                            <p className="text-sm text-slate-500 mt-0.5">{description}</p>
+                            <p className="text-sm text-slate-600 mt-0.5">{description}</p>
                         )}
                     </div>
                 </div>

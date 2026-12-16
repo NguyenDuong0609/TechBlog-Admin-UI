@@ -73,14 +73,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
                             // Base styles
                             "w-full rounded-lg",
                             "bg-white",
-                            "border border-slate-200",
+                            "border border-slate-300 shadow-2xs",
                             "text-slate-900",
                             "placeholder:text-slate-400",
                             "transition-all duration-200",
                             // Focus styles
-                            "focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500",
+                            "focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600",
                             // Hover
-                            "hover:border-slate-300",
+                            "hover:border-slate-400",
                             // Error state
                             hasError && "border-red-500 focus:ring-red-500/20 focus:border-red-500",
                             // Disabled

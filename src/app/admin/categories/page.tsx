@@ -6,9 +6,11 @@ import { useAuthStore } from "@/store/auth.store";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import {
-    Card,
-    CardBody,
     Button,
+    DataTableCard,
+    DataTableFooter,
+    DataTableToolbar,
+    GlassStatCard,
     Input,
     Badge,
     Table,
@@ -172,7 +174,7 @@ function TechBlogCategoriesPage() {
             render: (_, category) => (
                 <div className="flex items-center justify-end gap-2">
                     <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(category)}>
-                        <Edit size={16} />
+                        <Edit size={16} /> Edit
                     </Button>
                     <Button
                         variant="ghost"
@@ -189,7 +191,7 @@ function TechBlogCategoriesPage() {
 
     if (isLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <div className="flex flex-col items-center gap-3">
                     <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
                     <p className="text-sm text-slate-500 font-medium">Loading categories...</p>
@@ -229,50 +231,59 @@ function TechBlogCategoriesPage() {
                 animate="animate"
                 className="grid grid-cols-1 sm:grid-cols-3 gap-4"
             >
-                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Tổng danh mục</p>
-                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{categories.length}</p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-indigo-50 text-indigo-600"><FolderOpen size={18} /></div>
+                <motion.div variants={fadeInUp}>
+                    <GlassStatCard
+                        label="Tổng danh mục"
+                        value={categories.length}
+                        icon={FolderOpen}
+                        tone="indigo"
+                        footer="Tất cả danh mục hiện có"
+                    />
                 </motion.div>
-                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Danh mục gốc</p>
-                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{categories.length}</p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-slate-100 text-slate-600"><Layers size={18} /></div>
+                <motion.div variants={fadeInUp}>
+                    <GlassStatCard
+                        label="Danh mục gốc"
+                        value={categories.length}
+                        icon={Layers}
+                        tone="amber"
+                        footer="Cấu trúc phân cấp"
+                    />
                 </motion.div>
-                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Đang hiển thị</p>
-                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{filteredCategories.length}</p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600"><Eye size={18} /></div>
+                <motion.div variants={fadeInUp}>
+                    <GlassStatCard
+                        label="Đang hiển thị"
+                        value={filteredCategories.length}
+                        icon={Eye}
+                        tone="emerald"
+                        footer="Kết quả theo bộ lọc"
+                    />
                 </motion.div>
             </motion.div>
 
-            <Card>
-                <CardBody>
-                    <div className="max-w-md">
-                        <Input
-                            placeholder="Search categories..."
-                            value={searchQuery}
-                            onChange={(e) => {
-                                setSearchQuery(e.target.value);
-                                setCurrentPage(1);
-                            }}
-                            leftIcon={Search}
-                            fullWidth
-                        />
+            <DataTableCard>
+                <DataTableToolbar>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex-1 min-w-[220px]">
+                            <Input
+                                placeholder="Search categories..."
+                                value={searchQuery}
+                                onChange={(e) => {
+                                    setSearchQuery(e.target.value);
+                                    setCurrentPage(1);
+                                }}
+                                leftIcon={Search}
+                                fullWidth
+                            />
+                        </div>
+                        <span className="text-xs font-medium text-slate-600 tabular-nums ml-auto">
+                            {filteredCategories.length} categories
+                        </span>
                     </div>
-                </CardBody>
-            </Card>
+                </DataTableToolbar>
 
-            <Card noPadding>
                 {filteredCategories.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-14 px-6 text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 mb-3">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 border border-slate-200 text-slate-500 mb-3">
                             <FolderOpen size={24} />
                         </div>
                         <h3 className="text-sm font-bold text-slate-900">
@@ -296,23 +307,26 @@ function TechBlogCategoriesPage() {
                         </div>
                     </div>
                 ) : (
-                    <Table
-                        columns={columns}
-                        data={paginatedCategories}
-                        keyExtractor={(cat) => cat.id}
-                        emptyMessage="No categories found"
-                    />
-                )}
-                {totalPages > 1 && (
-                    <div className="p-4 border-t border-slate-100 flex justify-end">
-                        <Pagination
-                            currentPage={currentPage}
-                            totalPages={totalPages}
-                            onPageChange={setCurrentPage}
+                    <>
+                        <Table
+                            columns={columns}
+                            data={paginatedCategories}
+                            keyExtractor={(cat) => cat.id}
+                            emptyMessage="No categories found"
                         />
-                    </div>
+                        <DataTableFooter>
+                            <span className="text-sm text-gray-500">{filteredCategories.length} categories</span>
+                            {totalPages > 1 && (
+                                <Pagination
+                                    currentPage={currentPage}
+                                    totalPages={totalPages}
+                                    onPageChange={setCurrentPage}
+                                />
+                            )}
+                        </DataTableFooter>
+                    </>
                 )}
-            </Card>
+            </DataTableCard>
 
             <Modal
                 isOpen={isFormOpen}

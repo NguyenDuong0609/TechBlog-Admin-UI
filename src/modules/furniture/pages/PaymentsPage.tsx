@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { transition } from "@/motion/transitions";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Badge, Button, Card, CardBody, Drawer, Input, Modal } from "@/components/ui";
+import { Badge, Button, DataTableCard, DataTableFooter, DataTableToolbar, Drawer, Input, Modal } from "@/components/ui";
 import { furnitureApi } from "../api";
 import { formatDateTime, formatMoney, paymentStatusVariant } from "../format";
 import { projectQueryKey } from "@/lib/query-keys";
@@ -149,9 +149,9 @@ export default function FurniturePaymentsPage() {
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <Card>
-                    <CardBody className="flex flex-wrap items-end gap-3">
-                        <div className="flex-1 min-w-[180px]">
+                <div className="lg:col-span-2 rounded-xl border border-white/20 bg-white/70 backdrop-blur-sm shadow-sm overflow-hidden">
+                    <div className="flex flex-wrap items-end gap-3 p-4">
+                        <div className="flex-1 min-w-[200px]">
                             <Input
                                 label="Confirm COD by Order ID"
                                 type="number"
@@ -168,103 +168,120 @@ export default function FurniturePaymentsPage() {
                         >
                             Confirm COD Paid
                         </Button>
-                    </CardBody>
-                </Card>
-
-                <Card>
-                    <CardBody className="flex items-end">
-                        <Input
-                            label="Search Payments"
-                            placeholder="Search by Order ID, Transaction ID, or Invoice..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            leftIcon={Search}
-                            fullWidth
-                        />
-                    </CardBody>
-                </Card>
+                    </div>
+                </div>
             </div>
 
-            <Card>
-                <CardBody>
-                    {listQuery.isLoading ? (
-                        <div className="flex h-40 items-center justify-center">
-                            <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+            <DataTableCard>
+                <DataTableToolbar>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex-1 min-w-[220px]">
+                            <Input
+                                placeholder="Search by Order ID, Transaction ID, or Invoice..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                leftIcon={Search}
+                                fullWidth
+                            />
                         </div>
-                    ) : listQuery.error ? (
-                        <p className="text-sm text-red-600">{(listQuery.error as Error).message}</p>
-                    ) : filteredPayments.length === 0 ? (
-                        <p className="py-10 text-center text-sm text-slate-400">No payment records found.</p>
-                    ) : (
-                        <div className="divide-y divide-slate-100">
-                            {filteredPayments.map((p) => {
-                                const upperStatus = (p.status ?? "").toUpperCase();
-                                const isPaidOrAccepted = upperStatus === "PAID" || upperStatus === "COMPLETED" || upperStatus === "ACCEPTED";
-                                const isRefunded = upperStatus === "REFUNDED";
+                        {searchQuery && (
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                icon={RotateCcw}
+                                onClick={() => setSearchQuery("")}
+                            >
+                                Reset
+                            </Button>
+                        )}
+                        <span className="text-xs font-medium text-slate-600 tabular-nums ml-auto">
+                            {filteredPayments.length} payment{filteredPayments.length === 1 ? "" : "s"}
+                        </span>
+                    </div>
+                </DataTableToolbar>
 
-                                return (
-                                    <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
-                                        <div>
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-semibold text-slate-800 tabular-nums">
-                                                    Payment #{p.id}
-                                                </span>
-                                                {p.orderId && <Badge variant="info" size="sm">Order #{p.orderId}</Badge>}
-                                                {p.status && (
-                                                    <Badge variant={paymentStatusVariant(p.status as FurniturePaymentStatus)} size="sm" dot>
-                                                        {p.status}
-                                                    </Badge>
-                                                )}
-                                            </div>
-                                            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                                                Amount: <strong>{formatMoney(p.amount)}</strong>
-                                                {p.method ? ` · ${p.method}` : ""}
-                                                {p.transactionId ? ` · Tx: ${p.transactionId}` : ""}
-                                                {p.invoiceNumber ? ` · Invoice: ${p.invoiceNumber}` : ""}
-                                                {p.createdAt ? ` · ${formatDateTime(p.createdAt)}` : ""}
-                                            </p>
+                {listQuery.isLoading ? (
+                    <div className="flex h-40 items-center justify-center">
+                        <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+                    </div>
+                ) : listQuery.error ? (
+                    <p className="p-6 text-sm text-rose-600">{(listQuery.error as Error).message}</p>
+                ) : filteredPayments.length === 0 ? (
+                    <p className="py-12 text-center text-sm text-slate-500">No payment records found.</p>
+                ) : (
+                    <div className="divide-y divide-slate-200 px-5">
+                        {filteredPayments.map((p) => {
+                            const upperStatus = (p.status ?? "").toUpperCase();
+                            const isPaidOrAccepted = upperStatus === "PAID" || upperStatus === "COMPLETED" || upperStatus === "ACCEPTED";
+                            const isRefunded = upperStatus === "REFUNDED";
+
+                            return (
+                                <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm hover:bg-violet-50/30 -mx-5 px-5 transition-colors">
+                                    <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-semibold text-slate-900 tabular-nums">
+                                                Payment #{p.id}
+                                            </span>
+                                            {p.orderId && <Badge variant="info" size="sm">Order #{p.orderId}</Badge>}
+                                            {p.status && (
+                                                <Badge variant={paymentStatusVariant(p.status as FurniturePaymentStatus)} size="sm" dot>
+                                                    {p.status}
+                                                </Badge>
+                                            )}
                                         </div>
-                                        <div className="flex items-center gap-1.5">
+                                        <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                                            Amount: <strong className="text-slate-900">{formatMoney(p.amount)}</strong>
+                                            {p.method ? ` · ${p.method.replace(/_/g, " ")}` : ""}
+                                            {p.transactionId ? ` · Tx: ${p.transactionId}` : ""}
+                                            {p.invoiceNumber ? ` · Invoice: ${p.invoiceNumber}` : ""}
+                                            {p.createdAt ? ` · ${formatDateTime(p.createdAt)}` : ""}
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            icon={Eye}
+                                            onClick={() => {
+                                                setShowDetailJson(false);
+                                                setSelectedId(p.id);
+                                            }}
+                                        >
+                                            Inspect
+                                        </Button>
+                                        {!isPaidOrAccepted && !isRefunded && (
                                             <Button
                                                 size="sm"
-                                                variant="ghost"
-                                                onClick={() => {
-                                                    setShowDetailJson(false);
-                                                    setSelectedId(p.id);
-                                                }}
-                                                title="Inspect payment"
+                                                variant="secondary"
+                                                icon={Check}
+                                                isLoading={acceptMutation.isPending}
+                                                onClick={() => acceptMutation.mutate(p.id)}
                                             >
-                                                <Eye size={14} />
+                                                Accept
                                             </Button>
-                                            {!isPaidOrAccepted && !isRefunded && (
-                                                <Button
-                                                    size="sm"
-                                                    variant="secondary"
-                                                    icon={Check}
-                                                    isLoading={acceptMutation.isPending}
-                                                    onClick={() => acceptMutation.mutate(p.id)}
-                                                >
-                                                    Accept
-                                                </Button>
-                                            )}
-                                            {!isRefunded && (
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    icon={RotateCcw}
-                                                    onClick={() => setRefundConfirmPayment(p)}
-                                                >
-                                                    Refunded
-                                                </Button>
-                                            )}
-                                        </div>
+                                        )}
+                                        {!isRefunded && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                icon={RotateCcw}
+                                                onClick={() => setRefundConfirmPayment(p)}
+                                            >
+                                                Refunded
+                                            </Button>
+                                        )}
                                     </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </CardBody>
-            </Card>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+
+                <DataTableFooter className="flex items-center justify-between text-xs text-slate-500 tabular-nums">
+                    <span>Showing {filteredPayments.length} records</span>
+                    <span>{tab === "unmatched" ? "Unmatched queue" : "All payments"}</span>
+                </DataTableFooter>
+            </DataTableCard>
 
             <Drawer
                 isOpen={selectedId !== null}
@@ -307,7 +324,7 @@ export default function FurniturePaymentsPage() {
                                     value: detailObj.createdAt ? formatDateTime(detailObj.createdAt) : "—",
                                 },
                             ].map((field) => (
-                                <div key={field.label} className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                                <div key={field.label} className="min-w-0 rounded-xl border border-slate-300 bg-slate-50/70 p-3">
                                     <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                         {field.label}
                                     </span>
@@ -316,7 +333,7 @@ export default function FurniturePaymentsPage() {
                                     </span>
                                 </div>
                             ))}
-                            <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                            <div className="min-w-0 rounded-xl border border-slate-300 bg-slate-50/70 p-3">
                                 <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                     Status
                                 </span>

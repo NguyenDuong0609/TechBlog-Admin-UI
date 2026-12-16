@@ -17,8 +17,8 @@ export function Footer() {
         <footer
             className={cn(
                 "mt-auto py-4 px-6",
-                "border-t border-slate-200/60",
-                "bg-white/60",
+                "border-t border-slate-300",
+                "bg-white/85 backdrop-blur-md",
             )}
         >
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3">

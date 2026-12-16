@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calculator, Edit2, Loader2, Plus, Trash2, Truck } from "lucide-react";
+import { Calculator, Edit2, Loader2, Plus, Search, Trash2, Truck } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Badge, Button, Card, CardBody, Input, Modal, Toggle } from "@/components/ui";
+import { Badge, Button, Card, CardBody, DataTableCard, DataTableFooter, DataTableToolbar, Input, Modal, Toggle } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
 import { furnitureApi } from "../api";
 import { formatMoney } from "../format";
@@ -39,6 +39,7 @@ export default function FurnitureShippingRulesPage() {
     const [calcCity, setCalcCity] = useState("Hà Nội");
     const [calcAmount, setCalcAmount] = useState("500000");
     const [calcResult, setCalcResult] = useState<unknown>(null);
+    const [rulesSearch, setRulesSearch] = useState("");
 
     const listQuery = useQuery({
         queryKey: projectQueryKey(["furniture", "shipping-rules"]),
@@ -87,6 +88,9 @@ export default function FurnitureShippingRulesPage() {
     });
 
     const rules = listQuery.data || [];
+    const filteredRules = rulesSearch.trim()
+        ? rules.filter((r) => r.name.toLowerCase().includes(rulesSearch.trim().toLowerCase()))
+        : rules;
 
     return (
         <PageWrapper className="space-y-6">
@@ -169,18 +173,29 @@ export default function FurnitureShippingRulesPage() {
                 </CardBody>
             </Card>
 
-            <Card>
-                <CardBody>
-                    {listQuery.isLoading ? (
-                        <div className="flex h-40 items-center justify-center">
-                            <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
-                        </div>
-                    ) : rules.length === 0 ? (
-                        <p className="py-10 text-center text-sm text-slate-400">No shipping rules configured.</p>
-                    ) : (
-                        <div className="divide-y divide-slate-100">
-                            {rules.map((r) => (
-                                <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
+            <DataTableCard>
+                <DataTableToolbar>
+                    <div className="flex-1 min-w-[200px]">
+                        <Input
+                            placeholder="Search rules..."
+                            value={rulesSearch}
+                            onChange={(e) => setRulesSearch(e.target.value)}
+                            leftIcon={Search}
+                            fullWidth
+                        />
+                    </div>
+                </DataTableToolbar>
+
+                {listQuery.isLoading ? (
+                    <div className="flex h-40 items-center justify-center">
+                        <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+                    </div>
+                ) : filteredRules.length === 0 ? (
+                    <p className="py-10 text-center text-sm text-slate-400">No shipping rules configured.</p>
+                ) : (
+                    <div className="divide-y divide-gray-100 px-4">
+                        {filteredRules.map((r) => (
+                                <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm hover:bg-violet-50/30 transition-colors">
                                     <div>
                                         <div className="flex items-center gap-2">
                                             <span className="font-semibold text-slate-800">{r.name}</span>
@@ -210,7 +225,7 @@ export default function FurnitureShippingRulesPage() {
                                                 setIsFormOpen(true);
                                             }}
                                         >
-                                            <Edit2 size={14} />
+                                            <Edit2 size={14} /> Edit
                                         </Button>
                                         <Button variant="ghost" size="sm" className="text-red-500 hover:bg-red-50" onClick={() => setDeleting(r)}>
                                             <Trash2 size={14} />
@@ -218,10 +233,12 @@ export default function FurnitureShippingRulesPage() {
                                     </div>
                                 </div>
                             ))}
-                        </div>
-                    )}
-                </CardBody>
-            </Card>
+                    </div>
+                )}
+                <DataTableFooter>
+                    <span className="text-sm text-gray-500">{filteredRules.length} rule{filteredRules.length === 1 ? "" : "s"}</span>
+                </DataTableFooter>
+            </DataTableCard>
 
             <Modal
                 isOpen={isFormOpen}

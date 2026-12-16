@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { FileText, ShoppingBag, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ProjectId } from "@/modules/project-modules";
@@ -22,6 +23,12 @@ export function SiteSelectorCards({
     onChange,
     label = "Workspace Site",
 }: SiteSelectorCardsProps) {
+    useEffect(() => {
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("auth-site-change", { detail: value }));
+        }
+    }, [value]);
+
     return (
         <div className="space-y-2">
             <span className="block text-xs font-bold uppercase tracking-wider text-slate-600">
@@ -30,6 +37,7 @@ export function SiteSelectorCards({
             <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={label}>
                 {projects.map((project) => {
                     const isSelected = project.id === value;
+                    const isFurniture = project.id === "furniture";
                     const meta = SITE_META[project.id] ?? {
                         subtitle: "Workspace",
                         icon: FileText,
@@ -44,18 +52,22 @@ export function SiteSelectorCards({
                             aria-checked={isSelected}
                             onClick={() => onChange(project.id)}
                             className={cn(
-                                "relative flex items-start gap-3 rounded-xl border p-3 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20",
+                                "relative flex items-start gap-3 rounded-xl p-3 text-left transition-all duration-200 focus:outline-none focus:ring-2",
                                 isSelected
-                                    ? "border-blue-600 bg-blue-50/70 ring-2 ring-blue-500/15 shadow-sm"
-                                    : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70",
+                                    ? isFurniture
+                                        ? "border-2 border-amber-700 bg-amber-50/80 ring-2 ring-amber-500/15 shadow-sm focus:ring-amber-500/30"
+                                        : "border-2 border-indigo-600 bg-indigo-50/80 ring-2 ring-indigo-500/15 shadow-sm focus:ring-indigo-500/30"
+                                    : "border border-slate-300 bg-white hover:border-slate-400 hover:bg-slate-50 focus:ring-indigo-500/20",
                             )}
                         >
                             <div
                                 className={cn(
                                     "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors",
                                     isSelected
-                                        ? "border-blue-200 bg-blue-600 text-white"
-                                        : "border-slate-200 bg-slate-50 text-slate-500",
+                                        ? isFurniture
+                                            ? "border-amber-600 bg-amber-700 text-white"
+                                            : "border-indigo-500 bg-indigo-600 text-white"
+                                        : "border-slate-300 bg-slate-100 text-slate-600",
                                 )}
                             >
                                 <Icon size={17} />
@@ -76,7 +88,10 @@ export function SiteSelectorCards({
                             {isSelected && (
                                 <CheckCircle2
                                     size={14}
-                                    className="absolute right-2.5 top-2.5 text-blue-600"
+                                    className={cn(
+                                        "absolute right-2.5 top-2.5",
+                                        isFurniture ? "text-amber-700" : "text-indigo-600",
+                                    )}
                                 />
                             )}
                         </button>

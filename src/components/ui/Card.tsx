@@ -35,11 +35,11 @@ export function Card({
     return (
         <div
             className={cn(
-                "bg-card rounded-2xl",
-                "border border-slate-200/60",
-                "shadow-sm shadow-slate-200/40",
+                "bg-white/95 backdrop-blur-sm text-slate-900 rounded-xl",
+                "border border-slate-300",
+                "shadow-sm",
                 "transition-all duration-300",
-                hoverable && "hover:shadow-md hover:shadow-slate-200/50 hover:-translate-y-0.5",
+                hoverable && "hover:border-slate-400 hover:shadow-md hover:-translate-y-0.5",
                 !noPadding && "p-6",
                 className
             )}
@@ -74,7 +74,7 @@ export function CardHeader({
             <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-3">
                     {Icon && (
-                        <div className="p-2 bg-slate-50 rounded-lg text-slate-400 group-hover:text-indigo-500 transition-colors">
+                        <div className="p-2.5 bg-gradient-to-br from-indigo-600 to-indigo-700 rounded-xl text-white shadow-xs transition-colors">
                             <Icon size={18} />
                         </div>
                     )}
@@ -85,7 +85,7 @@ export function CardHeader({
                             </h3>
                         )}
                         {subtitle && (
-                            <p className="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-wider">{subtitle}</p>
+                            <p className="text-[10px] font-bold text-slate-500 mt-1 uppercase tracking-wider">{subtitle}</p>
                         )}
                     </div>
                 </div>
@@ -120,7 +120,7 @@ export function CardFooter({
         <div
             className={cn(
                 "mt-4 pt-4",
-                divider && "border-t border-slate-100",
+                divider && "border-t border-slate-200",
                 className
             )}
             {...props}

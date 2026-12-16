@@ -8,7 +8,7 @@ import { containerVariants, fadeInUp } from "@/motion/variants";
 import { transition } from "@/motion/transitions";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Badge, Button, Card, CardBody, Drawer, Input, Select, Table, type TableColumn } from "@/components/ui";
+import { Badge, Button, Card, CardBody, DataTableCard, DataTableFooter, DataTableToolbar, Drawer, GlassStatCard, type GlassStatTone, Input, Select, Table, type TableColumn } from "@/components/ui";
 import { furnitureApi } from "../api";
 import { formatDateTime } from "../format";
 import { projectQueryKey } from "@/lib/query-keys";
@@ -57,37 +57,51 @@ function MetricsGrid({ data }: { data: unknown }) {
             animate="animate"
             className="grid grid-cols-1 sm:grid-cols-2 gap-3"
         >
-            {entries.map(([key, val]) => {
+            {entries.map(([key, val], idx) => {
                 const isStatusKey = key.toLowerCase().includes("status") || key.toLowerCase().includes("state");
-                return (
-                    <motion.div
-                        key={key}
-                        variants={fadeInUp}
-                        className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5"
-                    >
-                        <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                            {formatMetricLabel(key)}
-                        </span>
-                        {typeof val === "object" && val !== null ? (
-                            <div className="mt-1.5 space-y-1 text-xs">
+                const isErrorKey = key.toLowerCase().includes("fail") || key.toLowerCase().includes("error") || key.toLowerCase().includes("dlq");
+                const tones: GlassStatTone[] = ["indigo", "emerald", "amber", "sky"];
+                const tone: GlassStatTone = isErrorKey ? "rose" : tones[idx % tones.length];
+
+                if (typeof val === "object" && val !== null) {
+                    return (
+                        <motion.div
+                            key={key}
+                            variants={fadeInUp}
+                            className="rounded-2xl border border-slate-300 bg-white/85 backdrop-blur-md p-4 shadow-sm"
+                        >
+                            <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                                {formatMetricLabel(key)}
+                            </span>
+                            <div className="mt-2 space-y-1 text-xs">
                                 {Object.entries(val as Record<string, unknown>).map(([subK, subV]) => (
                                     <div key={subK} className="flex items-center justify-between gap-2">
-                                        <span className="text-slate-500">{formatMetricLabel(subK)}</span>
-                                        <span className="font-bold text-slate-800 tabular-nums">{String(subV)}</span>
+                                        <span className="text-slate-600">{formatMetricLabel(subK)}</span>
+                                        <span className="font-bold text-slate-900 tabular-nums">{String(subV)}</span>
                                     </div>
                                 ))}
                             </div>
-                        ) : isStatusKey ? (
-                            <div className="mt-1.5">
-                                <Badge variant={statusBadgeVariant(String(val))} size="sm" dot>
-                                    {String(val)}
-                                </Badge>
-                            </div>
-                        ) : (
-                            <span className="mt-1 block text-xl font-black text-slate-900 tabular-nums">
-                                {String(val ?? "—")}
-                            </span>
-                        )}
+                        </motion.div>
+                    );
+                }
+
+                return (
+                    <motion.div key={key} variants={fadeInUp}>
+                        <GlassStatCard
+                            label={formatMetricLabel(key)}
+                            value={
+                                isStatusKey ? (
+                                    <Badge variant={statusBadgeVariant(String(val))} size="sm" dot>
+                                        {String(val)}
+                                    </Badge>
+                                ) : (
+                                    String(val ?? "—")
+                                )
+                            }
+                            icon={Radio}
+                            tone={tone}
+                            footer="Queue telemetry"
+                        />
                     </motion.div>
                 );
             })}
@@ -500,10 +514,10 @@ export default function FurnitureMessageMonitoringPage() {
                         animate="animate"
                         exit="exit"
                     >
-                        <Card>
-                            <CardBody className="space-y-4">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div className="flex-1 max-w-md">
+                        <DataTableCard>
+                            <DataTableToolbar>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <div className="flex-1 min-w-[220px]">
                                         <Input
                                             placeholder="Search by messageId, queue, or pattern..."
                                             value={searchQuery}
@@ -512,7 +526,7 @@ export default function FurnitureMessageMonitoringPage() {
                                             fullWidth
                                         />
                                     </div>
-                                    <div className="w-48">
+                                    <div className="w-auto">
                                         <Select
                                             options={statusOptions}
                                             value={statusFilter}
@@ -520,18 +534,25 @@ export default function FurnitureMessageMonitoringPage() {
                                             fullWidth
                                         />
                                     </div>
+                                    <span className="text-xs font-medium text-slate-600 tabular-nums ml-auto">
+                                        {filteredMessages.length} messages
+                                    </span>
                                 </div>
+                            </DataTableToolbar>
 
-                                <Table
-                                    columns={messageColumns}
-                                    data={filteredMessages}
-                                    keyExtractor={(row, idx) => row.messageId || idx}
-                                    loading={messagesQuery.isLoading}
-                                    emptyMessage="No message logs found."
-                                    striped
-                                />
-                            </CardBody>
-                        </Card>
+                            <Table
+                                columns={messageColumns}
+                                data={filteredMessages}
+                                keyExtractor={(row, idx) => row.messageId || idx}
+                                loading={messagesQuery.isLoading}
+                                emptyMessage="No message logs found."
+                                striped
+                            />
+                            <DataTableFooter className="flex items-center justify-between text-xs text-slate-500 tabular-nums">
+                                <span>Showing {filteredMessages.length} message logs</span>
+                                <span>Live telemetry</span>
+                            </DataTableFooter>
+                        </DataTableCard>
                     </motion.div>
                 )}
             </AnimatePresence>
@@ -580,7 +601,7 @@ export default function FurnitureMessageMonitoringPage() {
                                     value: detailObj.createdAt ? formatDateTime(detailObj.createdAt) : "—",
                                 },
                             ].map((item) => (
-                                <div key={item.label} className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                                <div key={item.label} className="min-w-0 rounded-xl border border-slate-300 bg-slate-50/70 p-3">
                                     <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                         {item.label}
                                     </span>
@@ -589,7 +610,7 @@ export default function FurnitureMessageMonitoringPage() {
                                     </span>
                                 </div>
                             ))}
-                            <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 sm:col-span-2">
+                            <div className="min-w-0 rounded-xl border border-slate-300 bg-slate-50/70 p-3 sm:col-span-2">
                                 <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                     Status
                                 </span>

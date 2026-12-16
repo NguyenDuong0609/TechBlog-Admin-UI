@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, Code2, Edit2, Loader2, Plus, Ticket, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, Code2, Edit2, Loader2, Plus, Search, Ticket, Trash2, XCircle } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { transition } from "@/motion/transitions";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Badge, Button, Card, CardBody, Input, Modal, Select, Toggle } from "@/components/ui";
+import { Badge, Button, Card, CardBody, DataTableCard, DataTableFooter, DataTableToolbar, Input, Modal, Select, Toggle } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
 import { furnitureApi } from "../api";
 import { formatDateTime, formatMoney } from "../format";
@@ -36,6 +36,7 @@ export default function FurnitureCouponsPage() {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editing, setEditing] = useState<CouponRecord | null>(null);
     const [deleting, setDeleting] = useState<CouponRecord | null>(null);
+    const [couponSearch, setCouponSearch] = useState("");
 
     const [form, setForm] = useState({
         code: "",
@@ -151,6 +152,9 @@ export default function FurnitureCouponsPage() {
     };
 
     const coupons = listQuery.data || [];
+    const filteredCoupons = couponSearch.trim()
+        ? coupons.filter((c) => c.code.toLowerCase().includes(couponSearch.trim().toLowerCase()))
+        : coupons;
 
     return (
         <PageWrapper className="space-y-6">
@@ -258,26 +262,37 @@ export default function FurnitureCouponsPage() {
                 </CardBody>
             </Card>
 
-            <Card>
-                <CardBody>
-                    {listQuery.isLoading ? (
-                        <div className="flex h-40 items-center justify-center">
-                            <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
-                        </div>
-                    ) : listQuery.error ? (
-                        <p className="text-sm text-red-600">{(listQuery.error as Error).message}</p>
-                    ) : coupons.length === 0 ? (
-                        <p className="py-10 text-center text-sm text-slate-400">No coupons found.</p>
-                    ) : (
-                        <div className="divide-y divide-slate-100">
-                            {coupons.map((c) => {
+            <DataTableCard>
+                <DataTableToolbar>
+                    <div className="flex-1 min-w-[200px]">
+                        <Input
+                            placeholder="Search coupons..."
+                            value={couponSearch}
+                            onChange={(e) => setCouponSearch(e.target.value)}
+                            leftIcon={Search}
+                            fullWidth
+                        />
+                    </div>
+                </DataTableToolbar>
+
+                {listQuery.isLoading ? (
+                    <div className="flex h-40 items-center justify-center">
+                        <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+                    </div>
+                ) : listQuery.error ? (
+                    <p className="p-4 text-sm text-red-600">{(listQuery.error as Error).message}</p>
+                ) : filteredCoupons.length === 0 ? (
+                    <p className="py-10 text-center text-sm text-slate-400">No coupons found.</p>
+                ) : (
+                    <div className="divide-y divide-gray-100 px-4">
+                        {filteredCoupons.map((c) => {
                                 const isExpired = Boolean(c.endAt && new Date(c.endAt).getTime() < nowMs);
                                 const used = c.usedCount ?? 0;
                                 const limit = c.usageLimit ?? 0;
                                 const usagePct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
 
                                 return (
-                                    <div key={c.id} className="flex flex-wrap items-center justify-between gap-4 py-3.5 text-sm">
+                                    <div key={c.id} className="flex flex-wrap items-center justify-between gap-4 py-3.5 text-sm hover:bg-violet-50/30 transition-colors">
                                         <div className="space-y-1.5 min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <span className="font-mono font-bold text-slate-800">{c.code}</span>
@@ -317,7 +332,7 @@ export default function FurnitureCouponsPage() {
                                         </div>
                                         <div className="flex gap-1 shrink-0">
                                             <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
-                                                <Edit2 size={14} />
+                                                <Edit2 size={14} /> Edit
                                             </Button>
                                             <Button variant="ghost" size="sm" className="text-red-500 hover:bg-red-50" onClick={() => setDeleting(c)}>
                                                 <Trash2 size={14} />
@@ -326,10 +341,12 @@ export default function FurnitureCouponsPage() {
                                     </div>
                                 );
                             })}
-                        </div>
-                    )}
-                </CardBody>
-            </Card>
+                    </div>
+                )}
+                <DataTableFooter>
+                    <span className="text-sm text-gray-500">{filteredCoupons.length} coupon{filteredCoupons.length === 1 ? "" : "s"}</span>
+                </DataTableFooter>
+            </DataTableCard>
 
             <Modal
                 isOpen={isFormOpen}

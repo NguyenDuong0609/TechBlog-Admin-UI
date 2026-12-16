@@ -35,7 +35,7 @@ function renderStatusEntries(data: Record<string, unknown>) {
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {entries.map(([k, v]) => (
-                <div key={k} className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+                <div key={k} className="rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                         {formatMetricName(k)}
                     </span>
@@ -48,7 +48,7 @@ function renderStatusEntries(data: Record<string, unknown>) {
                 const sub = v as Record<string, unknown>;
                 const subStatus = sub.status ?? sub.state;
                 return (
-                    <div key={k} className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+                    <div key={k} className="rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                             {formatMetricName(k)}
                         </span>
@@ -244,7 +244,7 @@ export default function QueuesAndHealthPage() {
                                                         "p-2.5 rounded-lg border",
                                                         isFailedMetric
                                                             ? "bg-red-50 border-red-200 text-red-700"
-                                                            : "bg-slate-50 border-slate-100",
+                                                            : "bg-slate-50 border-slate-200",
                                                     )}
                                                 >
                                                     <span

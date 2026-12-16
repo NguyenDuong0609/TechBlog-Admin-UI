@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Card, CardBody, Badge, Input, Select, Button } from "@/components/ui";
+import { Card, CardBody, Badge, Input, Select, Button, GlassStatCard } from "@/components/ui";
 import { cn, formatNumber } from "@/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import { containerVariants, fadeInUp } from "@/motion/variants";
@@ -173,27 +173,15 @@ function SummaryStat({
     icon: React.ElementType;
     tone: "indigo" | "emerald" | "amber";
 }) {
-    const toneStyles = {
-        indigo: "bg-[#3525CD]/10 text-[#3525CD]",
-        emerald: "bg-emerald-50 text-emerald-600",
-        amber: "bg-amber-50 text-amber-600",
-    };
-
     return (
         <motion.div variants={fadeInUp}>
-            <Card className="border-slate-200/80 shadow-2xs">
-                <CardBody className="flex items-center justify-between">
-                    <div className="space-y-1">
-                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{title}</p>
-                        <p className="text-2xl font-black text-slate-900 tabular-nums">
-                            {typeof value === "number" ? formatNumber(value) : value}
-                        </p>
-                    </div>
-                    <div className={cn("p-2.5 rounded-xl", toneStyles[tone])}>
-                        <Icon className="w-5 h-5" />
-                    </div>
-                </CardBody>
-            </Card>
+            <GlassStatCard
+                label={title}
+                value={typeof value === "number" ? formatNumber(value) : value}
+                icon={Icon}
+                tone={tone}
+                footer="Content quality audit"
+            />
         </motion.div>
     );
 }
@@ -255,7 +243,7 @@ export default function ContentQualityPage() {
 
     if (isLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <div className="flex flex-col items-center gap-3">
                     <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
                     <p className="text-sm text-slate-500 font-medium">Loading content metrics...</p>
@@ -412,7 +400,7 @@ export default function ContentQualityPage() {
                                             transition={transition}
                                             className="overflow-hidden"
                                         >
-                                            <div className="mt-4 pt-4 border-t border-slate-100 space-y-4">
+                                            <div className="mt-4 pt-4 border-t border-slate-200 space-y-4">
                                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                                                     <MetricItem
                                                         icon={FileText}

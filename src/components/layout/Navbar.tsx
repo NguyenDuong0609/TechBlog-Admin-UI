@@ -185,7 +185,7 @@ function SearchInput() {
                 leftIcon={Search}
                 size="sm"
                 fullWidth
-                className="bg-slate-50 border-slate-200/70 focus:bg-white pr-12"
+                className="bg-slate-100 border border-slate-300 focus:bg-white pr-12"
             />
             <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-400 shadow-2xs">
                 ⌘K
@@ -207,8 +207,8 @@ export function Navbar() {
         <header
             className={cn(
                 "sticky top-0 z-30",
-                "bg-white/80 backdrop-blur-md",
-                "border-b border-slate-200/60",
+                "bg-white/85 backdrop-blur-md",
+                "border-b border-slate-300 shadow-xs",
                 "px-4 lg:px-6 py-3",
             )}
         >

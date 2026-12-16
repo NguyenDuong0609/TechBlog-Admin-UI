@@ -13,6 +13,11 @@ import {
     Card,
     CardBody,
     CardHeader,
+    DataTableCard,
+    DataTableToolbar,
+    DataTableFooter,
+    GlassStatCard,
+    type GlassStatTone,
     Input,
     Pagination,
     Select,
@@ -443,9 +448,14 @@ export default function FurnitureReportsPage() {
 
                 <div className="space-y-6">
                     {selectedReport && (
-                        <Card>
-                            <CardHeader title={selectedReport.title} subtitle={selectedReport.description} />
-                            <CardBody className="space-y-4">
+                        <DataTableCard>
+                            <DataTableToolbar className="flex-col items-start gap-3">
+                                <div className="w-full">
+                                    <h3 className="text-sm font-semibold text-slate-800">{selectedReport.title}</h3>
+                                    {selectedReport.description && (
+                                        <p className="text-xs text-slate-500 mt-0.5">{selectedReport.description}</p>
+                                    )}
+                                </div>
                                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
                                     <Input label="From" type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} fullWidth />
                                     <Input label="To" type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} fullWidth />
@@ -512,8 +522,9 @@ export default function FurnitureReportsPage() {
                                         <Button variant="ghost" size="sm" onClick={resetFilters}>Reset filters</Button>
                                     </div>
                                 )}
+                            </DataTableToolbar>
 
-                                {error ? (
+                            {error ? (
                                     <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
                                         Failed to load report: {error instanceof Error ? error.message : "Unknown error"}
                                     </div>
@@ -526,20 +537,19 @@ export default function FurnitureReportsPage() {
                                                 animate="animate"
                                                 className="grid grid-cols-1 sm:grid-cols-3 gap-3"
                                             >
-                                                {summaryMetrics.map((metric) => (
-                                                    <motion.div
-                                                        key={metric.label}
-                                                        variants={fadeInUp}
-                                                        className="rounded-xl border border-slate-200/80 bg-slate-50/60 px-4 py-3"
-                                                    >
-                                                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                                            {metric.label}
-                                                        </p>
-                                                        <p className="mt-1 text-lg font-black text-slate-900 tabular-nums">
-                                                            {metric.value}
-                                                        </p>
-                                                    </motion.div>
-                                                ))}
+                                                {summaryMetrics.map((metric, idx) => {
+                                                    const tones: GlassStatTone[] = ["indigo", "emerald", "amber"];
+                                                    return (
+                                                        <motion.div key={metric.label} variants={fadeInUp}>
+                                                            <GlassStatCard
+                                                                label={metric.label}
+                                                                value={metric.value}
+                                                                tone={tones[idx % tones.length]}
+                                                                footer="Report summary"
+                                                            />
+                                                        </motion.div>
+                                                    );
+                                                })}
                                             </motion.div>
                                         )}
                                         <Table
@@ -551,7 +561,7 @@ export default function FurnitureReportsPage() {
                                             striped
                                         />
                                         {isDetail ? (
-                                            <div className="flex items-center justify-between">
+                                            <div className="flex items-center justify-between px-4 py-3">
                                                 <p className="text-sm text-slate-500">{rows.length} rows loaded{result?.nextCursor ? " — more available" : ""}</p>
                                                 <div className="flex gap-2">
                                                     <Button
@@ -581,15 +591,7 @@ export default function FurnitureReportsPage() {
                                                     </Button>
                                                 </div>
                                             </div>
-                                        ) : (
-                                            <Pagination
-                                                currentPage={page}
-                                                totalPages={totalPages}
-                                                onPageChange={setPage}
-                                                totalItems={result?.total}
-                                                itemsPerPage={PAGE_SIZE}
-                                            />
-                                        )}
+                                        ) : null}
                                         {isFetching && !isLoading && <p className="text-xs text-slate-400">Refreshing...</p>}
                                         {catalog?.canPii === false && (
                                             <p className="text-xs text-slate-400">
@@ -598,8 +600,21 @@ export default function FurnitureReportsPage() {
                                         )}
                                     </>
                                 )}
-                            </CardBody>
-                        </Card>
+                            <DataTableFooter>
+                                <span className="text-sm text-gray-500">
+                                    {rows.length > 0 ? `Showing ${rows.length} of ${result?.total ?? rows.length} results` : "No results"}
+                                </span>
+                                {!isDetail && totalPages > 1 && (
+                                    <Pagination
+                                        currentPage={page}
+                                        totalPages={totalPages}
+                                        onPageChange={setPage}
+                                        totalItems={result?.total}
+                                        itemsPerPage={PAGE_SIZE}
+                                    />
+                                )}
+                            </DataTableFooter>
+                        </DataTableCard>
                     )}
                 </div>
                     </motion.div>

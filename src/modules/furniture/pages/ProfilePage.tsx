@@ -149,7 +149,7 @@ export default function FurnitureProfilePage() {
                                 <Badge key={role.id} variant={role.name === "ADMIN" ? "danger" : "info"}>{role.name}</Badge>
                             ))}
                         </div>
-                        <div className="w-full pt-4 border-t border-slate-100 space-y-2 text-xs">
+                        <div className="w-full pt-4 border-t border-slate-200 space-y-2 text-xs">
                             <div className="flex items-center justify-between">
                                 <span className="text-slate-500 flex items-center gap-1.5">
                                     <MailCheck size={14} /> Email
@@ -222,7 +222,7 @@ export default function FurnitureProfilePage() {
                             <motion.div key="tab-security" variants={fadeInUp} initial="initial" animate="animate" exit="exit">
                                 <Card>
                                     <CardBody className="space-y-6">
-                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
                                             <div className="flex items-center gap-2">
                                                 <ShieldCheck className="w-5 h-5 text-indigo-600" />
                                                 <h3 className="text-base font-bold text-slate-800">Account Security & Sessions</h3>
@@ -393,7 +393,7 @@ export default function FurnitureProfilePage() {
                             <motion.div key="tab-addresses" variants={fadeInUp} initial="initial" animate="animate" exit="exit">
                                 <Card>
                                     <CardBody className="space-y-4">
-                                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                                             <div className="flex items-center gap-2">
                                                 <MapPin className="w-5 h-5 text-indigo-600" />
                                                 <h3 className="text-base font-bold text-slate-800">Saved Addresses</h3>

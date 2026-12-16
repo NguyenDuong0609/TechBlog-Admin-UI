@@ -182,7 +182,7 @@ export default function NotificationsPage() {
 
             {activeTab === "list" ? (
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 bg-slate-50/50">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 bg-slate-50/50">
                         <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
                             <button
                                 type="button"

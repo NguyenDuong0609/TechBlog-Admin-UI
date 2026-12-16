@@ -121,7 +121,7 @@ function TechBlogProfilePage() {
 
     if (loading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
             </div>
         );
@@ -160,7 +160,7 @@ function TechBlogProfilePage() {
                             </Badge>
                             <Badge variant="info">{roleName}</Badge>
                         </div>
-                        <div className="w-full pt-4 border-t border-slate-100 space-y-2 text-xs">
+                        <div className="w-full pt-4 border-t border-slate-200 space-y-2 text-xs">
                             <div className="flex items-center justify-between">
                                 <span className="text-slate-500 flex items-center gap-1.5">
                                     <MailCheck size={14} /> Email
@@ -314,7 +314,7 @@ function TechBlogProfilePage() {
                             >
                                 <Card>
                                     <CardBody className="space-y-6">
-                                        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                                        <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
                                             <ShieldCheck className="w-5 h-5 text-indigo-600" />
                                             <h3 className="text-base font-bold text-slate-800">Security & Verification</h3>
                                         </div>

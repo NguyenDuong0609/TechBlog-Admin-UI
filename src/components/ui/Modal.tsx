@@ -112,14 +112,14 @@ export function Modal({
                         className={cn(
                             "relative w-full",
                             sizeStyles[size],
-                            "bg-white rounded-xl",
+                            "bg-white rounded-xl border-2 border-slate-300",
                             "shadow-2xl shadow-slate-900/20",
                             "overflow-hidden" // Ensure content doesn't spill during radius animation
                         )}
                     >
                         {/* Header */}
                         {(title || showCloseButton) && (
-                            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+                            <div className="flex items-center justify-between px-6 py-4 bg-slate-50 border-b border-slate-300">
                                 {title && (
                                     <h2
                                         id="modal-title"
@@ -153,7 +153,7 @@ export function Modal({
 
                         {/* Footer */}
                         {footer && (
-                            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50">
+                            <div className="px-6 py-4 border-t border-slate-300 bg-slate-100">
                                 {footer}
                             </div>
                         )}

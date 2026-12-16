@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import { containerVariants, fadeInUp } from "@/motion/variants";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Button, Card, CardBody, Input, Modal } from "@/components/ui";
+import { Button, DataTableCard, DataTableToolbar, Input, Modal } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
 import { furnitureApi } from "../api";
 import { useFurnitureBrands } from "../hooks";
@@ -93,17 +93,20 @@ export default function FurnitureBrandsPage() {
                 }
             />
 
-            <Card>
-                <CardBody className="space-y-4">
-                    <Input
-                        placeholder="Search brands..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        leftIcon={Search}
-                        className="max-w-md"
-                        fullWidth
-                    />
+            <DataTableCard>
+                <DataTableToolbar>
+                    <div className="flex-1 min-w-[200px]">
+                        <Input
+                            placeholder="Search brands..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            leftIcon={Search}
+                            fullWidth
+                        />
+                    </div>
+                </DataTableToolbar>
 
+                <div className="p-4">
                     {isLoading ? (
                         <div className="flex h-40 items-center justify-center">
                             <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
@@ -149,7 +152,7 @@ export default function FurnitureBrandsPage() {
                                     <div className="flex items-center gap-3 min-w-0">
                                         {brand.logo ? (
                                             // eslint-disable-next-line @next/next/no-img-element
-                                            <img src={brand.logo} alt={brand.name} className="w-10 h-10 rounded-lg object-cover shrink-0 border border-slate-100" />
+                                            <img src={brand.logo} alt={brand.name} className="w-10 h-10 rounded-lg object-cover shrink-0 border border-slate-200" />
                                         ) : (
                                             <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 shrink-0">
                                                 <Tag size={18} />
@@ -162,7 +165,7 @@ export default function FurnitureBrandsPage() {
                                     </div>
                                     <div className="flex gap-1 shrink-0">
                                         <Button variant="ghost" size="sm" onClick={() => openEdit(brand)}>
-                                            <Edit2 size={14} />
+                                            <Edit2 size={14} /> Edit
                                         </Button>
                                         <Button variant="ghost" size="sm" className="text-red-500 hover:bg-red-50" onClick={() => setDeleting(brand)}>
                                             <Trash2 size={14} />
@@ -172,8 +175,8 @@ export default function FurnitureBrandsPage() {
                             ))}
                         </motion.div>
                     )}
-                </CardBody>
-            </Card>
+                </div>
+            </DataTableCard>
 
             <Modal
                 isOpen={isFormOpen}

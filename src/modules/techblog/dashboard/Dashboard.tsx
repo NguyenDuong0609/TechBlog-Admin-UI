@@ -7,15 +7,15 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
-import { Card, CardHeader, CardBody, Badge, Avatar, Button, Table, type TableColumn } from "@/components/ui";
+import { Card, CardHeader, CardBody, Badge, Avatar, Button, Table, GlassStatCard, type GlassStatTone, type TableColumn } from "@/components/ui";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { AnimatePresence, motion } from "framer-motion";
 import { fadeInUp } from "@/motion/variants";
 import {
-    LayoutDashboard,
     FileText,
+    Gauge,
     Users,
     Eye,
     MessageSquare,
@@ -45,6 +45,7 @@ function StatCard({
     isHighlight = false,
     tooltip,
     icon: Icon,
+    index = 0,
 }: {
     title: string;
     value: string | number;
@@ -52,51 +53,28 @@ function StatCard({
     isHighlight?: boolean;
     tooltip?: string;
     icon?: React.ElementType;
+    index?: number;
 }) {
-    return (
-        <Card
-            className={cn(
-                "transition-all duration-200 border-slate-200/60 shadow-none hover:border-slate-300 group relative",
-                isHighlight && "bg-indigo-50/50 border-indigo-200/60 ring-1 ring-indigo-500/5 shadow-sm"
-            )}
-        >
-            <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-slate-400/80">
-                        {title}
-                    </p>
-                    {Icon && (
-                        <div
-                            className={cn(
-                                "p-2 rounded-lg transition-colors duration-200",
-                                isHighlight ? "bg-indigo-100/50 text-indigo-600" : "bg-slate-100 text-slate-400"
-                            )}
-                        >
-                            <Icon size={16} />
-                        </div>
-                    )}
-                </div>
-                <div className="flex items-end justify-between">
-                    <p
-                        className={cn(
-                            "text-3xl font-black tracking-tight text-slate-900 tabular-nums leading-none",
-                            isHighlight && "text-indigo-700"
-                        )}
-                    >
-                        {typeof value === "number" ? formatNumber(value) : value}
-                        {suffix && <span className="text-xl ml-0.5">{suffix}</span>}
-                    </p>
-                </div>
-            </div>
+    const tones: GlassStatTone[] = ["indigo", "emerald", "sky", "amber", "violet"];
+    const tone = tones[index % tones.length];
+    const formattedValue = typeof value === "number" ? formatNumber(value) : value;
 
-            {tooltip && (
-                <div className="absolute top-0 right-0 p-1 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                    <div className="bg-slate-800 text-white text-[10px] px-2 py-1 rounded shadow-lg whitespace-nowrap -translate-y-full mt-[-4px]">
-                        {tooltip}
-                    </div>
-                </div>
-            )}
-        </Card>
+    return (
+        <div className="group relative" title={tooltip}>
+            <GlassStatCard
+                label={title}
+                value={
+                    <>
+                        {formattedValue}
+                        {suffix && <span className="text-lg ml-0.5">{suffix}</span>}
+                    </>
+                }
+                icon={Icon}
+                tone={tone}
+                footer={tooltip ?? (isHighlight ? "Primary Metric" : "Editorial Metric")}
+                badge={isHighlight ? "Primary" : "Live"}
+            />
+        </div>
     );
 }
 
@@ -114,9 +92,9 @@ function ActionCard({
     variant?: "warning" | "danger" | "info";
 }) {
     const styles = {
-        warning: "bg-amber-50/50 border-amber-200/60 text-amber-900",
-        danger: "bg-red-50/50 border-red-200/60 text-red-900",
-        info: "bg-blue-50/50 border-blue-200/60 text-blue-900",
+        warning: "bg-amber-50 border-amber-300 text-amber-950",
+        danger: "bg-rose-50 border-rose-300 text-rose-950",
+        info: "bg-sky-50 border-sky-300 text-sky-950",
     };
 
     return (
@@ -371,7 +349,7 @@ export default function TechBlogDashboard() {
 
     if (isStatsLoading || isPostsLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <div className="flex flex-col items-center gap-3">
                     <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
                     <p className="text-sm text-slate-500 font-medium">Loading dashboard...</p>
@@ -386,18 +364,18 @@ export default function TechBlogDashboard() {
                 <PageHeader
                     title="Dashboard"
                     description="Live overview of your blog platform."
-                    icon={LayoutDashboard}
+                    icon={Gauge}
                 />
-                <div className="flex items-center gap-2 bg-white p-1 rounded-xl border border-slate-200/60 shadow-sm mb-6">
+                <div className="flex items-center gap-1 bg-slate-200/80 p-1 rounded-lg mb-6">
                     {(["7d", "30d", "90d"] as const).map((range) => (
                         <button
                             key={range}
                             onClick={() => setTimeRange(range)}
                             className={cn(
-                                "px-4 py-1.5 text-[11px] font-black uppercase tracking-wider rounded-lg transition-all",
+                                "px-4 py-1.5 text-[11px] font-black uppercase tracking-wider rounded-md transition-all",
                                 timeRange === range
-                                    ? "bg-slate-900 text-white shadow-md shadow-slate-200"
-                                    : "text-slate-400 hover:text-slate-600 hover:bg-slate-50"
+                                    ? "bg-white text-slate-900 border border-slate-300 shadow-xs"
+                                    : "text-slate-600 hover:text-slate-900"
                             )}
                         >
                             {range}
@@ -423,19 +401,22 @@ export default function TechBlogDashboard() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                {statsCards.map((stat) => (
-                    <StatCard key={stat.title} {...stat} />
+                {statsCards.map((stat, idx) => (
+                    <StatCard key={stat.title} {...stat} index={idx} isHighlight={idx === 0 || stat.isHighlight} />
                 ))}
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 <div className="xl:col-span-8 flex flex-col gap-6 w-full min-w-0">
-                    <Card className="overflow-hidden shadow-none border-slate-200/60 w-full">
-                        <CardHeader
-                            title="Views & Reactions by Post Date"
-                            subtitle={`Activity (${timeRange})`}
-                        />
-                        <CardBody>
+                    <Card noPadding className="overflow-hidden border-slate-300 shadow-sm w-full">
+                        <div className="bg-slate-50 border-b border-slate-200 px-6 py-4">
+                            <CardHeader
+                                title="Views & Reactions by Post Date"
+                                subtitle={`Activity (${timeRange})`}
+                                className="mb-0"
+                            />
+                        </div>
+                        <CardBody className="p-6">
                             <TrafficChart data={chartData} />
                         </CardBody>
                     </Card>
@@ -575,9 +556,11 @@ export default function TechBlogDashboard() {
                         />
                     </div>
 
-                    <Card className="shadow-none border-slate-200/60 overflow-hidden">
-                        <CardHeader title="Top Viewed Posts" subtitle="Most popular published posts" />
-                        <CardBody className="pt-2">
+                    <Card noPadding className="border-slate-300 shadow-sm overflow-hidden">
+                        <div className="bg-slate-50 border-b border-slate-200 px-6 py-4">
+                            <CardHeader title="Top Viewed Posts" subtitle="Most popular published posts" className="mb-0" />
+                        </div>
+                        <CardBody className="p-6">
                             <div className="space-y-4">
                                 {topPosts.length === 0 && (
                                     <p className="text-xs text-slate-400 py-4 text-center">No published posts yet.</p>
@@ -607,9 +590,11 @@ export default function TechBlogDashboard() {
                         </CardBody>
                     </Card>
 
-                    <Card className="shadow-none border-slate-200/60 bg-slate-50/30">
-                        <CardHeader title="Drafts & Pending" subtitle="In progress" icon={Clock} />
-                        <CardBody className="space-y-3 pt-1">
+                    <Card noPadding className="border-slate-300 shadow-sm bg-white overflow-hidden">
+                        <div className="bg-slate-50 border-b border-slate-200 px-6 py-4">
+                            <CardHeader title="Drafts & Pending" subtitle="In progress" icon={Clock} className="mb-0" />
+                        </div>
+                        <CardBody className="space-y-3 p-6">
                             {[...pendingPosts, ...draftPosts].slice(0, 3).map((post) => (
                                 <Link
                                     key={post.id}

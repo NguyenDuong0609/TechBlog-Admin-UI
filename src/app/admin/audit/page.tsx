@@ -8,7 +8,7 @@ import { motion } from "framer-motion";
 import { transition } from "@/motion/transitions";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Badge, Button, Card, CardBody, Input, Modal, Select } from "@/components/ui";
+import { Badge, Button, DataTableCard, DataTableFooter, DataTableToolbar, Input, Modal, Select } from "@/components/ui";
 import { auditApi, type AuditEventRecord, type AuditFilters } from "@/lib/api/audit.api";
 import { toast } from "@/lib/toast";
 import { cn, formatDate } from "@/lib/utils";
@@ -107,8 +107,8 @@ export default function AuditPage() {
                 }
             />
 
-            <Card>
-                <CardBody>
+            <DataTableCard>
+                <DataTableToolbar>
                     <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         {mode === "events" && (
                             <>
@@ -187,24 +187,22 @@ export default function AuditPage() {
                             </Button>
                         </div>
                     </form>
-                </CardBody>
-            </Card>
+                </DataTableToolbar>
 
-            <Card>
                 {eventsQuery.isLoading ? (
-                    <CardBody className="flex h-48 items-center justify-center">
+                    <div className="flex h-48 items-center justify-center">
                         <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
-                    </CardBody>
+                    </div>
                 ) : eventsQuery.error ? (
-                    <CardBody className="text-sm text-red-600">
+                    <div className="p-6 text-sm text-rose-600">
                         Unable to load audit events: {eventsQuery.error instanceof Error
                             ? eventsQuery.error.message
                             : "Request failed"}
-                    </CardBody>
+                    </div>
                 ) : page.items.length === 0 ? (
-                    <CardBody className="py-12 text-center text-sm text-slate-500">
+                    <div className="py-12 text-center text-sm text-slate-500">
                         No audit events match the current filters.
-                    </CardBody>
+                    </div>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[760px] text-left text-sm">
@@ -266,7 +264,7 @@ export default function AuditPage() {
                         </table>
                     </div>
                 )}
-                <CardBody className="flex items-center justify-between border-t border-slate-100">
+                <DataTableFooter className="flex items-center justify-between">
                     <span className="text-xs text-slate-500 tabular-nums">
                         {page.total ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, page.total)} of ${page.total}` : "No results"}
                     </span>
@@ -288,8 +286,8 @@ export default function AuditPage() {
                             Next
                         </Button>
                     </div>
-                </CardBody>
-            </Card>
+                </DataTableFooter>
+            </DataTableCard>
 
             <Modal
                 isOpen={Boolean(inspectingEvent)}

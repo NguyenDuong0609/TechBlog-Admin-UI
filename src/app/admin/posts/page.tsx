@@ -5,9 +5,10 @@ import Link from "next/link";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import {
-    Card,
-    CardBody,
     Button,
+    DataTableCard,
+    DataTableFooter,
+    DataTableToolbar,
     Input,
     Badge,
     Table,
@@ -458,7 +459,7 @@ export default function PostsPage() {
 
     if (isLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <div className="flex flex-col items-center gap-3">
                     <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
                     <p className="text-sm text-slate-500 font-medium">Loading posts...</p>
@@ -515,10 +516,10 @@ export default function PostsPage() {
                 }
             />
 
-            <Card>
-                <CardBody className="space-y-4">
-                    <div className="flex flex-col sm:flex-row gap-4">
-                        <div className="flex-1">
+            <DataTableCard>
+                <DataTableToolbar className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex-1 min-w-[220px]">
                             <Input
                                 placeholder="Search posts by title, slug, or excerpt..."
                                 value={searchQuery}
@@ -530,7 +531,7 @@ export default function PostsPage() {
                                 fullWidth
                             />
                         </div>
-                        <div className="w-48">
+                        <div className="w-auto">
                             <Select
                                 options={statusOptions}
                                 value={statusFilter}
@@ -551,7 +552,7 @@ export default function PostsPage() {
                                     setQuickFilter("all");
                                     setCurrentPage(1);
                                 }}
-                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 transition-colors"
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 transition-colors"
                             >
                                 Pending Queue ({pendingCountData?.count})
                             </button>
@@ -575,81 +576,79 @@ export default function PostsPage() {
                                     setCurrentPage(1);
                                 }}
                                 className={cn(
-                                    "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors",
+                                    "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border",
                                     quickFilter === tab.id
-                                        ? "bg-slate-900 text-white"
-                                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                        ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-indigo-600 shadow-xs"
+                                        : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"
                                 )}
                             >
                                 {tab.label}
                             </button>
                         ))}
                     </div>
-                </CardBody>
-            </Card>
+                </DataTableToolbar>
 
-            <AnimatePresence>
-                {!isReviewMode && selectedPostIds.length > 0 && (
-                    <motion.div
-                        variants={fadeInUp}
-                        initial="initial"
-                        animate="animate"
-                        exit="exit"
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#3525CD]/25 bg-[#3525CD]/5 px-4 py-2.5 shadow-2xs"
-                    >
-                        <span className="text-xs font-bold text-[#3525CD] tabular-nums">
-                            {selectedPostIds.length} selected
-                        </span>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                icon={Send}
-                                isLoading={bulkActionLoading === "submit"}
-                                disabled={bulkActionLoading !== null}
-                                onClick={() => handleBulkAction("submit")}
-                                className="h-8 bg-white text-xs"
-                            >
-                                Submit
-                            </Button>
-                            {isAdmin && (
+                <AnimatePresence>
+                    {!isReviewMode && selectedPostIds.length > 0 && (
+                        <motion.div
+                            variants={fadeInUp}
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            className="mx-5 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-300 bg-indigo-50/80 px-4 py-2.5 shadow-2xs"
+                        >
+                            <span className="text-xs font-bold text-indigo-800 tabular-nums">
+                                {selectedPostIds.length} selected
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    icon={Globe}
-                                    isLoading={bulkActionLoading === "publish"}
+                                    icon={Send}
+                                    isLoading={bulkActionLoading === "submit"}
                                     disabled={bulkActionLoading !== null}
-                                    onClick={() => handleBulkAction("publish")}
+                                    onClick={() => handleBulkAction("submit")}
                                     className="h-8 bg-white text-xs"
                                 >
-                                    Publish
+                                    Submit
                                 </Button>
-                            )}
-                            <Button
-                                size="sm"
-                                variant="danger"
-                                icon={Trash2}
-                                isLoading={bulkActionLoading === "delete"}
-                                disabled={bulkActionLoading !== null}
-                                onClick={() => handleBulkAction("delete")}
-                                className="h-8 text-xs"
-                            >
-                                Delete
-                            </Button>
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setSelectedPostIds([])}
-                                className="h-8 text-xs text-slate-500"
-                            >
-                                Clear
-                            </Button>
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                                {isAdmin && (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        icon={Globe}
+                                        isLoading={bulkActionLoading === "publish"}
+                                        disabled={bulkActionLoading !== null}
+                                        onClick={() => handleBulkAction("publish")}
+                                        className="h-8 bg-white text-xs"
+                                    >
+                                        Publish
+                                    </Button>
+                                )}
+                                <Button
+                                    size="sm"
+                                    variant="danger"
+                                    icon={Trash2}
+                                    isLoading={bulkActionLoading === "delete"}
+                                    disabled={bulkActionLoading !== null}
+                                    onClick={() => handleBulkAction("delete")}
+                                    className="h-8 text-xs"
+                                >
+                                    Delete
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setSelectedPostIds([])}
+                                    className="h-8 text-xs text-slate-600"
+                                >
+                                    Clear
+                                </Button>
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
 
-            <Card noPadding>
                 <Table
                     columns={columns}
                     data={paginatedPosts}
@@ -659,16 +658,19 @@ export default function PostsPage() {
                     onSelectionChange={setSelectedPostIds}
                     emptyMessage="No posts found"
                 />
-                {totalPages > 1 && (
-                    <div className="p-4 border-t border-slate-100 flex justify-end">
+                <DataTableFooter className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-slate-500 tabular-nums">
+                        {filteredPosts.length} post{filteredPosts.length === 1 ? "" : "s"}
+                    </span>
+                    {totalPages > 1 && (
                         <Pagination
                             currentPage={currentPage}
                             totalPages={totalPages}
                             onPageChange={setCurrentPage}
                         />
-                    </div>
-                )}
-            </Card>
+                    )}
+                </DataTableFooter>
+            </DataTableCard>
 
             <ConfirmDeleteModal
                 isOpen={isDeleteOpen}
@@ -775,7 +777,7 @@ export default function PostsPage() {
                     </div>
                 ) : previewPost ? (
                     <div className="space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
                             <div className="flex items-center gap-2">
                                 <Badge variant={statusBadgeMap[previewPost.status] ?? "default"}>{previewPost.status}</Badge>
                                 <span className="text-xs text-slate-400 font-mono">/{previewPost.slug}</span>
@@ -794,7 +796,7 @@ export default function PostsPage() {
                             <p className="text-sm text-slate-600 italic">{previewPost.excerpt}</p>
                         )}
                         {relatedPosts.length > 0 && (
-                            <div className="pt-3 border-t border-slate-100 space-y-2">
+                            <div className="pt-3 border-t border-slate-200 space-y-2">
                                 <p className="text-xs font-semibold uppercase text-slate-500">Related Posts</p>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     {relatedPosts.map((rp) => (

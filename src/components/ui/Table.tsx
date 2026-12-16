@@ -98,7 +98,7 @@ export function Table<T>({
             <table className="w-full min-w-full">
                 {/* Header */}
                 <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50/50">
+                    <tr className="bg-gray-50/80 border-b border-gray-100/80">
                         {selectable && (
                             <th
                                 className={cn(
@@ -123,7 +123,7 @@ export function Table<T>({
                                 key={column.key}
                                 style={{ width: column.width }}
                                 className={cn(
-                                    "font-semibold text-xs uppercase tracking-wider text-slate-500",
+                                    "text-xs font-semibold uppercase tracking-wider text-gray-500",
                                     compact ? "px-4 py-2" : "px-6 py-3",
                                     alignStyles[column.align || "left"]
                                 )}
@@ -135,7 +135,7 @@ export function Table<T>({
                 </thead>
 
                 {/* Body */}
-                <tbody className="divide-y divide-slate-100 relative">
+                <tbody className="divide-y divide-gray-100 bg-white relative">
                     <AnimatePresence mode="wait" initial={false}>
                         {loading ? (
                             // Loading skeleton
@@ -149,7 +149,7 @@ export function Table<T>({
                                 <td colSpan={colCount} className="p-0">
                                     <div className="w-full">
                                         {Array.from({ length: 5 }).map((_, index) => (
-                                            <div key={index} className="flex border-b border-slate-100 last:border-0">
+                                            <div key={index} className="flex border-b border-gray-100 last:border-0">
                                                 {columns.map((column, colIndex) => (
                                                     <div
                                                         key={`skeleton-${index}-${colIndex}`}
@@ -208,7 +208,7 @@ export function Table<T>({
                                             onClick={() => onRowClick?.(row)}
                                             className={cn(
                                                 "transition-colors duration-100 group",
-                                                hoverable && "hover:bg-slate-50 cursor-pointer",
+                                                hoverable && "hover:bg-violet-50/30 cursor-pointer",
                                                 striped && rowIndex % 2 === 1 && !isSelected && "bg-slate-50/30",
                                                 isSelected && "bg-indigo-50/60 hover:bg-indigo-50/80"
                                             )}
@@ -301,10 +301,10 @@ export function Pagination({
     );
 
     return (
-        <div className="flex items-center justify-between gap-4 px-2">
+        <div className="flex flex-wrap items-center justify-between gap-4">
             {/* Items info */}
             {totalItems !== undefined && itemsPerPage && (
-                <p className="text-sm text-slate-500">
+                <p className="text-xs font-medium text-slate-500 tabular-nums">
                     Showing{" "}
                     <span className="font-medium text-slate-700">
                         {Math.min((currentPage - 1) * itemsPerPage + 1, totalItems)}
@@ -362,8 +362,8 @@ export function Pagination({
                                 className={cn(
                                     buttonBaseStyles,
                                     currentPage === page
-                                        ? "bg-blue-600 text-white shadow-sm shadow-blue-500/30 hover:bg-blue-700"
-                                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                        ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm hover:from-indigo-700 hover:to-blue-700 tabular-nums"
+                                        : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 tabular-nums"
                                 )}
                             >
                                 {page}

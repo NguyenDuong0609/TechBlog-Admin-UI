@@ -414,7 +414,7 @@ export default function ContentSourcesPage() {
 
             {activeTab === "articles" && (
                 <Card>
-                    <CardBody className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100">
+                    <CardBody className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200">
                         <div>
                             <h2 className="font-semibold text-slate-800">External article review</h2>
                             <p className="mt-1 text-sm text-slate-500">Only imported articles can be turned into local drafts.</p>
@@ -477,7 +477,7 @@ export default function ContentSourcesPage() {
                             ))}
                         </div>
                     )}
-                    <CardBody className="flex items-center justify-between border-t border-slate-100">
+                    <CardBody className="flex items-center justify-between border-t border-slate-200">
                         <span className="text-xs text-slate-500">
                             {articlePage?.total ?? 0} articles
                         </span>

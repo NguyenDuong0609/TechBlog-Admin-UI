@@ -67,11 +67,11 @@ export function Drawer({
                         exit={{ x: "100%" }}
                         transition={transition}
                         className={cn(
-                            "relative z-10 flex h-full w-full max-w-[640px] flex-col bg-white border-l border-slate-200 shadow-2xl",
+                            "relative z-10 flex h-full w-full max-w-[640px] flex-col bg-white border-l-2 border-slate-300 shadow-2xl",
                             className,
                         )}
                     >
-                        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4 shrink-0">
+                        <div className="flex items-start justify-between gap-4 bg-slate-50 border-b border-slate-300 px-6 py-4 shrink-0">
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                                     <h2 className="text-base font-bold text-slate-900 min-w-0 break-words">
@@ -100,7 +100,7 @@ export function Drawer({
                         </div>
 
                         {footer && (
-                            <div className="border-t border-slate-100 bg-slate-50/70 px-6 py-4 shrink-0">
+                            <div className="border-t border-slate-300 bg-slate-100 px-6 py-4 shrink-0">
                                 {footer}
                             </div>
                         )}

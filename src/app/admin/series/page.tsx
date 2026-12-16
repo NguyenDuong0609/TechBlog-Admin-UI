@@ -164,7 +164,7 @@ export default function SeriesPage() {
 
     if (isLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
             </div>
         );
@@ -250,7 +250,7 @@ export default function SeriesPage() {
                             <p className="text-sm text-slate-600 line-clamp-2">
                                 {item.description || "No description"}
                             </p>
-                            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-400">
+                            <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-xs text-slate-400">
                                 <Badge variant="primary" size="sm">
                                     {item.seriesPosts?.length || 0} posts
                                 </Badge>

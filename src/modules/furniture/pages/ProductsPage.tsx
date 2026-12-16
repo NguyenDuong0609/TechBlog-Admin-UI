@@ -9,8 +9,11 @@ import { PageWrapper } from "@/components/layout/PageWrapper";
 import {
     Badge,
     Button,
-    Card,
-    CardBody,
+    DataTableCard,
+    DataTableFooter,
+    DataTableToolbar,
+    GlassStatCard,
+    type GlassStatTone,
     Input,
     Modal,
     Pagination,
@@ -272,7 +275,7 @@ export default function FurnitureProductsPage() {
                 const variantCount = product.variants?.length ?? 0;
                 return (
                     <div className="flex items-center gap-3 min-w-[260px]">
-                        <div className="h-10 w-10 rounded-lg border border-slate-200/80 bg-slate-100 overflow-hidden shrink-0">
+                        <div className="h-10 w-10 rounded-lg border border-slate-300 bg-slate-100 overflow-hidden shrink-0">
                             {image ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img src={image} alt={product.name} className="h-full w-full object-cover" />
@@ -341,7 +344,25 @@ export default function FurnitureProductsPage() {
             key: "stock",
             header: "Stock",
             align: "center",
-            render: (value) => <Badge variant={Number(value) > 0 ? "info" : "danger"}>{String(value ?? 0)}</Badge>,
+            render: (value) => {
+                const qty = Number(value ?? 0);
+                const pct = Math.min(100, Math.max(0, Math.round((qty / 30) * 100)));
+                const barColor =
+                    qty <= 0 ? "bg-rose-500" : qty <= 5 ? "bg-amber-500" : "bg-emerald-500";
+                return (
+                    <div className="inline-flex flex-col items-center gap-1 min-w-[68px]">
+                        <Badge variant={qty <= 0 ? "danger" : qty <= 5 ? "warning" : "success"} size="sm">
+                            {qty}
+                        </Badge>
+                        <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
+                            <div
+                                style={{ width: `${qty <= 0 ? 100 : Math.max(pct, 12)}%` }}
+                                className={cn("h-full rounded-full transition-all", barColor)}
+                            />
+                        </div>
+                    </div>
+                );
+            },
         },
         {
             key: "isActive",
@@ -377,26 +398,27 @@ export default function FurnitureProductsPage() {
         },
         {
             key: "actions",
-            header: "",
-            width: "140px",
+            header: "Actions",
+            align: "right",
+            width: "190px",
             render: (_, product) => (
-                <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => setInspectProduct(product)} aria-label="Reviews & Related">
-                        <Eye size={16} className="text-indigo-600" />
+                <div className="flex justify-end gap-1.5">
+                    <Button variant="ghost" size="sm" icon={Eye} onClick={() => setInspectProduct(product)} aria-label="Reviews & Related">
+                        Reviews
                     </Button>
                     <Link href={`/admin/products/${product.id}/edit`}>
-                        <Button variant="ghost" size="sm" aria-label="Edit product">
-                            <Edit size={16} />
+                        <Button variant="outline" size="sm" icon={Edit}>
+                            Edit
                         </Button>
                     </Link>
                     <Button
                         variant="ghost"
                         size="sm"
-                        className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                        className="text-rose-600 hover:text-rose-700 hover:bg-rose-50"
                         onClick={() => setDeletingProduct(product)}
                         aria-label="Delete product"
                     >
-                        <Trash2 size={16} />
+                        <Trash2 size={15} />
                     </Button>
                 </div>
             ),
@@ -410,13 +432,13 @@ export default function FurnitureProductsPage() {
                 description="Manage furniture catalog, pricing, stock, and visibility"
                 icon={Package}
                 breadcrumbs={[
-                    { label: "Admin", href: "/admin/products" },
+                    { label: "Admin", href: "/admin/dashboard" },
                     { label: "Products" },
                 ]}
                 actions={
                     <Link href="/admin/products/create">
                         <Button icon={Plus}>
-                            Add Product
+                            Create Product
                         </Button>
                     </Link>
                 }
@@ -428,54 +450,85 @@ export default function FurnitureProductsPage() {
                 animate="animate"
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
             >
-                {[
-                    { label: "Total Products", value: kpis.total, icon: Package, tone: "bg-[#3525CD]/10 text-[#3525CD]" },
-                    { label: "Active Listings", value: kpis.activeCount, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-600" },
-                    { label: "Low Stock (<= 5)", value: kpis.lowStockCount, icon: AlertTriangle, tone: "bg-amber-50 text-[#7E3000]" },
-                    { label: "Avg Rating", value: kpis.avgRating, icon: Star, tone: "bg-amber-50 text-amber-600" },
-                ].map((kpi) => (
+                {([
+                    {
+                        label: "Total Products",
+                        value: kpis.total,
+                        icon: Package,
+                        tone: "indigo" as GlassStatTone,
+                        footer: "Catalog items",
+                        badge: "All SKUs",
+                    },
+                    {
+                        label: "Active Listings",
+                        value: kpis.activeCount,
+                        icon: CheckCircle2,
+                        tone: "emerald" as GlassStatTone,
+                        footer: "Visible in store",
+                        badge: "Published",
+                    },
+                    {
+                        label: "Low Stock (<= 5)",
+                        value: kpis.lowStockCount,
+                        icon: AlertTriangle,
+                        tone: "rose" as GlassStatTone,
+                        footer: "Needs restock",
+                        badge: kpis.lowStockCount > 0 ? "Alert" : "Healthy",
+                    },
+                    {
+                        label: "Avg Rating",
+                        value: kpis.avgRating,
+                        icon: Star,
+                        tone: "amber" as GlassStatTone,
+                        footer: "Customer reviews",
+                        badge: "Score",
+                    },
+                ]).map((kpi) => (
                     <motion.div key={kpi.label} variants={fadeInUp}>
-                        <Card className="border-slate-200/80 shadow-2xs">
-                            <CardBody className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                                        {kpi.label}
-                                    </p>
-                                    <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">
-                                        {kpi.value}
-                                    </p>
-                                </div>
-                                <div className={cn("p-2.5 rounded-xl", kpi.tone)}>
-                                    <kpi.icon size={20} />
-                                </div>
-                            </CardBody>
-                        </Card>
+                        <GlassStatCard
+                            label={kpi.label}
+                            value={kpi.value}
+                            icon={kpi.icon}
+                            tone={kpi.tone}
+                            footer={kpi.footer}
+                            badge={kpi.badge}
+                        />
                     </motion.div>
                 ))}
             </motion.div>
 
-            <Card>
-                <CardBody className="space-y-4">
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-                        <Input
-                            placeholder="Search products..."
-                            value={searchInput}
-                            onChange={(event) => setSearchInput(event.target.value)}
-                            leftIcon={Search}
-                            fullWidth
-                        />
-                        <Select value={statusFilter} onChange={(value) => { setStatusFilter(value as typeof statusFilter); setPage(1); }} options={[
-                            { value: "active", label: "Active" },
-                            { value: "inactive", label: "Inactive" },
-                        ]} fullWidth />
-                        <Select value={categoryFilter} onChange={(value) => { setCategoryFilter(value); setPage(1); }} options={categoryOptions} fullWidth />
-                        <Select value={brandFilter} onChange={(value) => { setBrandFilter(value); setPage(1); }} options={brandOptions} fullWidth />
-                        <Select value={sortBy} onChange={(value) => { setSortBy(value as typeof sortBy); setPage(1); }} options={[
-                            { value: "newest", label: "Newest" },
-                            { value: "price_asc", label: "Price: low to high" },
-                            { value: "price_desc", label: "Price: high to low" },
-                            { value: "name", label: "Name" },
-                        ]} fullWidth />
+            <DataTableCard>
+                <DataTableToolbar className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex-1 min-w-[220px]">
+                            <Input
+                                placeholder="Search products..."
+                                value={searchInput}
+                                onChange={(event) => setSearchInput(event.target.value)}
+                                leftIcon={Search}
+                                fullWidth
+                            />
+                        </div>
+                        <div className="w-auto">
+                            <Select value={statusFilter} onChange={(value) => { setStatusFilter(value as typeof statusFilter); setPage(1); }} options={[
+                                { value: "active", label: "Active" },
+                                { value: "inactive", label: "Inactive" },
+                            ]} fullWidth />
+                        </div>
+                        <div className="w-auto">
+                            <Select value={categoryFilter} onChange={(value) => { setCategoryFilter(value); setPage(1); }} options={categoryOptions} fullWidth />
+                        </div>
+                        <div className="w-auto">
+                            <Select value={brandFilter} onChange={(value) => { setBrandFilter(value); setPage(1); }} options={brandOptions} fullWidth />
+                        </div>
+                        <div className="w-auto">
+                            <Select value={sortBy} onChange={(value) => { setSortBy(value as typeof sortBy); setPage(1); }} options={[
+                                { value: "newest", label: "Newest" },
+                                { value: "price_asc", label: "Price: low to high" },
+                                { value: "price_desc", label: "Price: high to low" },
+                                { value: "name", label: "Name" },
+                            ]} fullWidth />
+                        </div>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-2">
@@ -498,7 +551,7 @@ export default function FurnitureProductsPage() {
                                 </Button>
                             )}
                         </div>
-                        <p className="text-sm text-slate-500 tabular-nums">
+                        <p className="text-xs font-medium text-slate-600 tabular-nums">
                             {isFetching ? "Updating..." : `${data?.meta.total ?? 0} products`}
                         </p>
                     </div>
@@ -511,7 +564,7 @@ export default function FurnitureProductsPage() {
                                 transition={transition}
                                 className="overflow-hidden"
                             >
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200">
                                     <Select
                                         label="Featured"
                                         value={featuredFilter}
@@ -543,13 +596,14 @@ export default function FurnitureProductsPage() {
                             </motion.div>
                         )}
                     </AnimatePresence>
+                </DataTableToolbar>
 
-                    {error ? (
-                        <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
-                            Failed to load products: {error instanceof Error ? error.message : "Unknown error"}
-                        </div>
-                    ) : (
-                        <>
+                {error ? (
+                    <div className="m-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+                        Failed to load products: {error instanceof Error ? error.message : "Unknown error"}
+                    </div>
+                ) : (
+                    <>
                             <AnimatePresence>
                                 {selectedProductIds.length > 0 && (
                                     <motion.div
@@ -636,6 +690,7 @@ export default function FurnitureProductsPage() {
                                 emptyMessage="No products found"
                                 striped
                             />
+                        <DataTableFooter>
                             <Pagination
                                 currentPage={page}
                                 totalPages={totalPages}
@@ -643,10 +698,10 @@ export default function FurnitureProductsPage() {
                                 totalItems={data?.meta.total}
                                 itemsPerPage={PAGE_SIZE}
                             />
+                        </DataTableFooter>
                         </>
                     )}
-                </CardBody>
-            </Card>
+            </DataTableCard>
 
             <ConfirmDeleteModal
                 isOpen={Boolean(deletingProduct)}

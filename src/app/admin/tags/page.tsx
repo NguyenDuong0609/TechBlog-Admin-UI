@@ -107,7 +107,7 @@ export default function TagsPage() {
 
     if (isLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <div className="flex flex-col items-center gap-3">
                     <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
                     <p className="text-sm text-slate-500 font-medium">Loading tags...</p>
@@ -187,7 +187,7 @@ export default function TagsPage() {
                                         </button>
                                     </div>
                                 </div>
-                                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                                <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between">
                                     <span className="text-xs text-slate-500">Usage count</span>
                                     <span
                                         className="px-2.5 py-0.5 text-xs font-semibold rounded-full tabular-nums"

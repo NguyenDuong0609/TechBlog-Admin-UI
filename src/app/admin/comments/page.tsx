@@ -46,7 +46,7 @@ function CommentItem({
             {depth > 0 && (
                 <span className="absolute -left-[2px] top-6 h-0.5 w-3 bg-indigo-200/80" aria-hidden="true" />
             )}
-            <div className="p-4 rounded-xl bg-white border border-slate-200/80 space-y-3 shadow-2xs">
+            <div className="p-4 rounded-xl bg-white border border-slate-300 space-y-3 shadow-2xs">
                 <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -162,7 +162,7 @@ function CommentItem({
                             initial="initial"
                             animate="animate"
                             exit="exit"
-                            className="flex gap-2 pt-2 border-t border-slate-100"
+                            className="flex gap-2 pt-2 border-t border-slate-200"
                         >
                             <Input
                                 placeholder="Write a reply..."
@@ -362,7 +362,7 @@ export default function CommentsPage() {
                         </div>
                     )}
                     {activePostId && (
-                        <div className="flex gap-2 pt-2 border-t border-slate-100">
+                        <div className="flex gap-2 pt-2 border-t border-slate-200">
                             <Input
                                 placeholder="Add a root comment to this post..."
                                 value={newComment}
@@ -388,7 +388,7 @@ export default function CommentsPage() {
             </Card>
 
             {commentsLoading ? (
-                <div className="flex bg-white h-48 items-center justify-center rounded-xl border border-slate-100">
+                <div className="flex bg-white h-48 items-center justify-center rounded-xl border border-slate-200">
                     <Loader2 className="w-6 h-6 text-indigo-600 animate-spin" />
                 </div>
             ) : filteredComments.length === 0 ? (

@@ -139,7 +139,7 @@ export default function SettingsPage() {
 
     if (isLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
             </div>
         );

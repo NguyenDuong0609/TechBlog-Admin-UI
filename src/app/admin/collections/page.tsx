@@ -136,7 +136,7 @@ export default function CollectionsPage() {
             />
 
             {listQuery.isLoading ? (
-                <div className="flex h-64 items-center justify-center rounded-xl bg-white border border-slate-100">
+                <div className="flex h-64 items-center justify-center rounded-xl bg-white border border-slate-200">
                     <Loader2 className="w-7 h-7 animate-spin text-indigo-600" />
                 </div>
             ) : listQuery.error ? (
@@ -162,7 +162,7 @@ export default function CollectionsPage() {
                         return (
                             <motion.div key={item.id} variants={fadeInUp}>
                                 <Card className="overflow-hidden hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all duration-200 h-full">
-                                    <div className="h-32 w-full bg-slate-100 border-b border-slate-100 flex items-center justify-center overflow-hidden">
+                                    <div className="h-32 w-full bg-slate-100 border-b border-slate-200 flex items-center justify-center overflow-hidden">
                                         {coverUrl ? (
                                             // eslint-disable-next-line @next/next/no-img-element
                                             <img src={coverUrl} alt={item.name} className="h-full w-full object-cover" />

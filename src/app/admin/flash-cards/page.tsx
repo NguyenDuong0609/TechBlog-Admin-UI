@@ -421,7 +421,7 @@ export default function FlashCardReviewPage() {
                         ))}
                     </div>
                 )}
-                <CardBody className="flex items-center justify-between border-t border-slate-100">
+                <CardBody className="flex items-center justify-between border-t border-slate-200">
                     <span className="text-xs text-slate-500">
                         {cardsQuery.data?.total ?? 0} cards
                     </span>
@@ -543,7 +543,7 @@ export default function FlashCardReviewPage() {
                             ) : (
                                 <div className="space-y-2">
                                     {history.map((transition) => (
-                                        <div key={transition.id} className="rounded-lg border border-slate-100 p-3">
+                                        <div key={transition.id} className="rounded-lg border border-slate-200 p-3">
                                             <div className="flex flex-wrap justify-between gap-2 text-xs">
                                                 <span className="font-medium text-slate-700">
                                                     {stateLabels[transition.fromState]} → {stateLabels[transition.toState]}
@@ -570,7 +570,7 @@ export default function FlashCardReviewPage() {
                                 <Loader2 size={14} className="animate-spin" /> Checking allowed actions...
                             </div>
                         ) : (
-                            <div className="space-y-3 border-t border-slate-100 pt-4">
+                            <div className="space-y-3 border-t border-slate-200 pt-4">
                                 {pendingAction ? (
                                     <>
                                         <p className="text-sm font-semibold text-slate-800">

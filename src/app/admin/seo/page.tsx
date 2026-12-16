@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Card, CardBody, Badge, Table, type TableColumn, Input, Button } from "@/components/ui";
+import { DataTableCard, DataTableFooter, DataTableToolbar, Badge, Table, type TableColumn, Input, Button, GlassStatCard, type GlassStatTone } from "@/components/ui";
 import { Search, Globe, Loader2, CheckCircle2, AlertTriangle, FileText, Gauge } from "lucide-react";
 import { motion } from "framer-motion";
 import { containerVariants, fadeInUp } from "@/motion/variants";
@@ -151,7 +151,7 @@ export default function SeoPage() {
 
     if (isLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
             </div>
         );
@@ -176,75 +176,96 @@ export default function SeoPage() {
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
             >
                 {[
-                    { label: "Total Audited", value: kpis.total, icon: FileText, tone: "bg-[#3525CD]/10 text-[#3525CD]" },
-                    { label: "Optimal (>=80%)", value: kpis.optimal, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-600" },
-                    { label: "Missing Meta", value: kpis.missing, icon: AlertTriangle, tone: "bg-red-50 text-red-600" },
-                    { label: "Avg Score", value: `${kpis.avg}%`, icon: Gauge, tone: "bg-amber-50 text-amber-600" },
+                    {
+                        label: "Total Audited",
+                        value: kpis.total,
+                        icon: FileText,
+                        tone: "indigo" as GlassStatTone,
+                        footer: "Posts scanned",
+                    },
+                    {
+                        label: "Optimal (>=80%)",
+                        value: kpis.optimal,
+                        icon: CheckCircle2,
+                        tone: "emerald" as GlassStatTone,
+                        footer: "Ready to rank",
+                    },
+                    {
+                        label: "Missing Meta",
+                        value: kpis.missing,
+                        icon: AlertTriangle,
+                        tone: "rose" as GlassStatTone,
+                        footer: "Requires meta tags",
+                    },
+                    {
+                        label: "Avg Score",
+                        value: `${kpis.avg}%`,
+                        icon: Gauge,
+                        tone: "amber" as GlassStatTone,
+                        footer: "Site SEO health",
+                    },
                 ].map((kpi) => (
                     <motion.div key={kpi.label} variants={fadeInUp}>
-                        <Card className="border-slate-200/80 shadow-2xs">
-                            <CardBody className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                                        {kpi.label}
-                                    </p>
-                                    <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
-                                        {kpi.value}
-                                    </p>
-                                </div>
-                                <div className={cn("p-2.5 rounded-xl", kpi.tone)}>
-                                    <kpi.icon size={20} />
-                                </div>
-                            </CardBody>
-                        </Card>
+                        <GlassStatCard
+                            label={kpi.label}
+                            value={kpi.value}
+                            icon={kpi.icon}
+                            tone={kpi.tone}
+                            footer={kpi.footer}
+                        />
                     </motion.div>
                 ))}
             </motion.div>
 
-            <Card>
-                <CardBody className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex-1 max-w-md">
-                        <Input
-                            placeholder="Search posts..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            leftIcon={Search}
-                            fullWidth
-                        />
+            <DataTableCard>
+                <DataTableToolbar>
+                    <div className="flex flex-wrap items-center gap-3 w-full">
+                        <div className="flex-1 min-w-[220px]">
+                            <Input
+                                placeholder="Search posts..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                leftIcon={Search}
+                                fullWidth
+                            />
+                        </div>
+                        <div className="inline-flex flex-wrap rounded-xl border border-slate-300 bg-white/80 p-1">
+                            {([
+                                { key: "all", label: "All" },
+                                { key: "missing", label: "Missing Meta" },
+                                { key: "long", label: "Too Long" },
+                                { key: "optimal", label: "Optimal" },
+                            ] as const).map((tab) => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setStatusFilter(tab.key)}
+                                    className={cn(
+                                        "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all",
+                                        statusFilter === tab.key
+                                            ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xs"
+                                            : "text-slate-600 hover:text-slate-900",
+                                    )}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
                     </div>
-                    <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-1 self-start sm:self-auto">
-                        {([
-                            { key: "all", label: "All" },
-                            { key: "missing", label: "Missing Meta" },
-                            { key: "long", label: "Too Long" },
-                            { key: "optimal", label: "Optimal" },
-                        ] as const).map((tab) => (
-                            <button
-                                key={tab.key}
-                                type="button"
-                                onClick={() => setStatusFilter(tab.key)}
-                                className={cn(
-                                    "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all",
-                                    statusFilter === tab.key
-                                        ? "bg-white text-[#3525CD] shadow-2xs"
-                                        : "text-slate-600 hover:text-slate-900",
-                                )}
-                            >
-                                {tab.label}
-                            </button>
-                        ))}
-                    </div>
-                </CardBody>
-            </Card>
+                </DataTableToolbar>
 
-            <Card noPadding>
                 <Table
                     columns={columns}
                     data={filtered}
                     keyExtractor={(row) => row.id}
                     emptyMessage="No posts to audit"
                 />
-            </Card>
+
+                <DataTableFooter className="flex items-center justify-between text-xs text-slate-500 tabular-nums">
+                    <span className="text-sm text-gray-500">Showing {filtered.length} of {seoPosts.length} posts</span>
+                    <span>SEO Health Check</span>
+                </DataTableFooter>
+            </DataTableCard>
         </PageWrapper>
     );
 }

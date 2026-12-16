@@ -7,8 +7,9 @@ import {
     Avatar,
     Badge,
     Button,
-    Card,
-    CardBody,
+    DataTableCard,
+    DataTableFooter,
+    DataTableToolbar,
     Input,
     Modal,
     Pagination,
@@ -185,21 +186,22 @@ export default function FurnitureCustomersPage() {
         },
         {
             key: "actions",
-            header: "",
-            width: "110px",
+            header: "Actions",
+            align: "right",
+            width: "145px",
             render: (_, customer) => (
-                <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => openEdit(customer)} aria-label="Edit customer">
-                        <Edit size={16} />
+                <div className="flex justify-end gap-1.5">
+                    <Button variant="outline" size="sm" icon={Edit} onClick={() => openEdit(customer)}>
+                        Edit
                     </Button>
                     <Button
                         variant="ghost"
                         size="sm"
-                        className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                        className="text-rose-600 hover:text-rose-700 hover:bg-rose-50"
                         onClick={() => setDeletingCustomer(customer)}
                         aria-label="Delete customer"
                     >
-                        <Trash2 size={16} />
+                        <Trash2 size={15} />
                     </Button>
                 </div>
             ),
@@ -218,29 +220,65 @@ export default function FurnitureCustomersPage() {
                 ]}
             />
 
-            <Card>
-                <CardBody className="space-y-4">
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                        <Input placeholder="Search name, email, phone..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} leftIcon={Search} fullWidth />
-                        <Select value={role} onChange={(value) => { setRole(value); setPage(1); }} options={roleOptions} fullWidth />
-                        <p className="flex items-center text-sm text-slate-500 md:justify-end">
-                            <ShieldCheck size={16} className="mr-2 text-emerald-600" />
+            <DataTableCard>
+                <DataTableToolbar>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex-1 min-w-[220px]">
+                            <Input
+                                placeholder="Search name, email, phone..."
+                                value={search}
+                                onChange={(event) => {
+                                    setSearch(event.target.value);
+                                    setPage(1);
+                                }}
+                                leftIcon={Search}
+                                fullWidth
+                            />
+                        </div>
+                        <div className="w-auto">
+                            <Select
+                                value={role}
+                                onChange={(value) => {
+                                    setRole(value);
+                                    setPage(1);
+                                }}
+                                options={roleOptions}
+                                fullWidth
+                            />
+                        </div>
+                        <p className="flex items-center text-xs font-medium text-slate-600 tabular-nums ml-auto">
+                            <ShieldCheck size={15} className="mr-1.5 text-emerald-600" />
                             {isFetching ? "Updating..." : `${data?.meta.total ?? 0} customers`}
                         </p>
                     </div>
+                </DataTableToolbar>
 
-                    {error ? (
-                        <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
-                            Failed to load customers: {error instanceof Error ? error.message : "Unknown error"}
-                        </div>
-                    ) : (
-                        <>
-                            <Table columns={columns} data={customers} keyExtractor={(customer) => customer.id} loading={isLoading} emptyMessage="No customers found" striped />
-                            <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} totalItems={data?.meta.total} itemsPerPage={PAGE_SIZE} />
-                        </>
-                    )}
-                </CardBody>
-            </Card>
+                {error ? (
+                    <div className="m-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+                        Failed to load customers: {error instanceof Error ? error.message : "Unknown error"}
+                    </div>
+                ) : (
+                    <>
+                        <Table
+                            columns={columns}
+                            data={customers}
+                            keyExtractor={(customer) => customer.id}
+                            loading={isLoading}
+                            emptyMessage="No customers found"
+                            striped
+                        />
+                        <DataTableFooter>
+                            <Pagination
+                                currentPage={page}
+                                totalPages={totalPages}
+                                onPageChange={setPage}
+                                totalItems={data?.meta.total}
+                                itemsPerPage={PAGE_SIZE}
+                            />
+                        </DataTableFooter>
+                    </>
+                )}
+            </DataTableCard>
 
             <Modal
                 isOpen={Boolean(editingCustomer)}
@@ -355,7 +393,7 @@ export default function FurnitureCustomersPage() {
                             exit="exit"
                             className="fixed right-0 top-0 z-50 h-full w-full max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col"
                         >
-                            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
                                 <h3 className="text-sm font-bold text-slate-900">Customer Details</h3>
                                 <button
                                     type="button"
@@ -379,7 +417,7 @@ export default function FurnitureCustomersPage() {
                                         <p className="text-xs text-slate-500 truncate">{detailCustomer.email}</p>
                                     </div>
                                 </div>
-                                <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-xs">
+                                <div className="space-y-3 rounded-xl border border-slate-300 bg-slate-50/50 p-4 text-xs">
                                     <div className="flex items-center justify-between">
                                         <span className="flex items-center gap-2 text-slate-500"><Mail size={14} /> Email</span>
                                         <span className="font-semibold text-slate-800">{detailCustomer.email}</span>
@@ -407,7 +445,7 @@ export default function FurnitureCustomersPage() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="border-t border-slate-100 px-6 py-4 flex items-center justify-end gap-2 bg-slate-50/60">
+                            <div className="border-t border-slate-200 px-6 py-4 flex items-center justify-end gap-2 bg-slate-50/60">
                                 <Button
                                     variant="outline"
                                     size="sm"

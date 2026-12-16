@@ -76,7 +76,7 @@ export default function SystemSettingsPage() {
 
     if (isLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
             </div>
         );
@@ -179,7 +179,7 @@ export default function SystemSettingsPage() {
                         />
                     </div>
 
-                    <div className="border-t border-slate-100 pt-6 space-y-4">
+                    <div className="border-t border-slate-200 pt-6 space-y-4">
                         <div>
                             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                                 Community & Access

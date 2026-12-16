@@ -9,12 +9,12 @@ import {
     ArrowRight,
     CreditCard,
     DollarSign,
-    LayoutDashboard,
     Package,
     Plus,
     RotateCcw,
     ShoppingBag,
     ShoppingCart,
+    Store,
     TrendingUp,
     Users,
 } from "lucide-react";
@@ -36,6 +36,8 @@ import {
     Button,
     Card,
     CardBody,
+    GlassStatCard,
+    type GlassStatTone,
     Skeleton,
     Table,
     type TableColumn,
@@ -273,33 +275,44 @@ export default function FurnitureDashboardPage() {
     const totalOrdersNum = Number(dashboardQuery.data?.totalOrders ?? 0);
     const aovFormatted = totalOrdersNum > 0 ? formatMoney(totalRevenueNum / totalOrdersNum) : "—";
 
-    const kpiCards = [
+    const kpiCards: Array<{
+        label: string;
+        value: string;
+        icon: typeof DollarSign;
+        tone: GlassStatTone;
+        badge: string;
+        hint: string;
+    }> = [
         {
             label: "Paid Revenue",
             value: formatMoney(totalRevenueNum),
             icon: DollarSign,
-            accent: "bg-[#7E3000]/10 text-[#7E3000]",
+            tone: "emerald",
+            badge: "Store Gross",
             hint: `AOV: ${aovFormatted}`,
         },
         {
             label: "Total Orders",
             value: String(totalOrdersNum),
             icon: ShoppingCart,
-            accent: "bg-[#3525CD]/10 text-[#3525CD]",
-            hint: `${statusBreakdown.pendingCount} pending fulfillment`,
+            tone: "indigo",
+            badge: `${statusBreakdown.pendingCount} pending`,
+            hint: "Orders placed across store",
         },
         {
             label: "Active Products",
             value: String(dashboardQuery.data?.totalProducts ?? 0),
             icon: Package,
-            accent: "bg-emerald-50 text-emerald-700",
-            hint: `${lowStockProducts.length} low stock (≤ 5)`,
+            tone: "amber",
+            badge: `${lowStockProducts.length} low stock`,
+            hint: "Active catalog SKUs (≤ 5 alert)",
         },
         {
             label: "Total Customers",
             value: String(dashboardQuery.data?.totalUsers ?? 0),
             icon: Users,
-            accent: "bg-amber-50 text-amber-700",
+            tone: "sky",
+            badge: "Verified",
             hint: "Registered store accounts",
         },
     ];
@@ -373,7 +386,7 @@ export default function FurnitureDashboardPage() {
             <PageHeader
                 title="Commerce Overview"
                 description="Real-time store revenue, fulfillment breakdown, inventory alerts, and top-selling furniture"
-                icon={LayoutDashboard}
+                icon={Store}
                 actions={
                     <div className="flex flex-wrap items-center gap-2.5">
                         <Link href="/admin/orders">
@@ -395,54 +408,36 @@ export default function FurnitureDashboardPage() {
                 animate="animate"
                 className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
             >
-                {kpiCards.map((kpi) => {
-                    const Icon = kpi.icon;
-                    return (
-                        <motion.div key={kpi.label} variants={fadeInUp}>
-                            <Card className="h-full">
-                                <CardBody className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0 flex-1 space-y-1">
-                                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                            {kpi.label}
-                                        </p>
-                                        {dashboardQuery.isLoading ? (
-                                            <Skeleton className="h-7 w-28 mt-1" />
-                                        ) : (
-                                            <p className="text-2xl font-bold text-slate-900 tabular-nums break-words">
-                                                {kpi.value}
-                                            </p>
-                                        )}
-                                        <p className="text-xs text-slate-500 tabular-nums break-words">{kpi.hint}</p>
-                                    </div>
-                                    <div
-                                        className={cn(
-                                            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-                                            kpi.accent,
-                                        )}
-                                    >
-                                        <Icon size={20} />
-                                    </div>
-                                </CardBody>
-                            </Card>
-                        </motion.div>
-                    );
-                })}
+                {kpiCards.map((kpi) => (
+                    <motion.div key={kpi.label} variants={fadeInUp}>
+                        <GlassStatCard
+                            label={kpi.label}
+                            value={kpi.value}
+                            icon={kpi.icon}
+                            tone={kpi.tone}
+                            footer={kpi.hint}
+                            badge={kpi.badge}
+                            loading={dashboardQuery.isLoading}
+                            className="h-full"
+                        />
+                    </motion.div>
+                ))}
             </motion.div>
 
             {/* Operational Alerts Strip */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <Link href="/admin/orders" className="block group">
-                    <Card className="h-full transition-colors group-hover:border-[#7E3000]/40">
+                    <Card className="h-full border-amber-300 bg-amber-50 transition-colors group-hover:border-amber-400">
                         <CardBody className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white shadow-xs">
                                     <RotateCcw size={18} />
                                 </div>
                                 <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-slate-800 break-words">
+                                    <p className="text-sm font-bold text-amber-950 break-words">
                                         Pending Return Requests
                                     </p>
-                                    <p className="text-xs text-slate-500 break-words">
+                                    <p className="text-xs text-amber-800 break-words">
                                         {returnsQuery.isError
                                             ? "Return feed unavailable"
                                             : "Awaiting admin review"}
@@ -457,24 +452,24 @@ export default function FurnitureDashboardPage() {
                                         {pendingReturnsCount}
                                     </Badge>
                                 )}
-                                <ArrowRight size={16} className="text-slate-400 group-hover:text-slate-700 transition-colors" />
+                                <ArrowRight size={16} className="text-amber-700 group-hover:translate-x-0.5 transition-transform" />
                             </div>
                         </CardBody>
                     </Card>
                 </Link>
 
                 <Link href="/admin/payments" className="block group">
-                    <Card className="h-full transition-colors group-hover:border-[#3525CD]/40">
+                    <Card className="h-full border-rose-300 bg-rose-50 transition-colors group-hover:border-rose-400">
                         <CardBody className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-xs">
                                     <CreditCard size={18} />
                                 </div>
                                 <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-slate-800 break-words">
+                                    <p className="text-sm font-bold text-rose-950 break-words">
                                         Unmatched SePay Transfers
                                     </p>
-                                    <p className="text-xs text-slate-500 break-words">
+                                    <p className="text-xs text-rose-800 break-words">
                                         {unmatchedPaymentsQuery.isError
                                             ? "Payment feed unavailable"
                                             : "Transactions needing reconciliation"}
@@ -489,24 +484,24 @@ export default function FurnitureDashboardPage() {
                                         {unmatchedPaymentsCount}
                                     </Badge>
                                 )}
-                                <ArrowRight size={16} className="text-slate-400 group-hover:text-slate-700 transition-colors" />
+                                <ArrowRight size={16} className="text-rose-700 group-hover:translate-x-0.5 transition-transform" />
                             </div>
                         </CardBody>
                     </Card>
                 </Link>
 
                 <Link href="/admin/products" className="block group">
-                    <Card className="h-full transition-colors group-hover:border-[#7E3000]/40">
+                    <Card className="h-full border-sky-300 bg-sky-50 transition-colors group-hover:border-sky-400">
                         <CardBody className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#7E3000]/10 text-[#7E3000]">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white shadow-xs">
                                     <AlertTriangle size={18} />
                                 </div>
                                 <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-slate-800 break-words">
+                                    <p className="text-sm font-bold text-sky-950 break-words">
                                         Low Stock Inventory
                                     </p>
-                                    <p className="text-xs text-slate-500 break-words">
+                                    <p className="text-xs text-sky-800 break-words">
                                         Active items with stock ≤ 5
                                     </p>
                                 </div>
@@ -515,11 +510,11 @@ export default function FurnitureDashboardPage() {
                                 {activeProductsQuery.isLoading ? (
                                     <Skeleton className="h-6 w-10 rounded-full" />
                                 ) : (
-                                    <Badge variant={lowStockProducts.length > 0 ? "warning" : "success"} size="sm">
+                                    <Badge variant={lowStockProducts.length > 0 ? "info" : "success"} size="sm">
                                         {lowStockProducts.length}
                                     </Badge>
                                 )}
-                                <ArrowRight size={16} className="text-slate-400 group-hover:text-slate-700 transition-colors" />
+                                <ArrowRight size={16} className="text-sky-700 group-hover:translate-x-0.5 transition-transform" />
                             </div>
                         </CardBody>
                     </Card>
@@ -616,44 +611,44 @@ export default function FurnitureDashboardPage() {
 
             {/* Revenue Chart (2/3) & Top Selling Products (1/3) */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <Card className="lg:col-span-2 min-w-0">
-                    <CardBody className="space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="min-w-0">
-                                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                                    <TrendingUp size={18} className="text-[#3525CD]" />
-                                    Revenue Trend
-                                </h2>
-                                <p className="text-xs text-slate-500">
-                                    Store revenue grouped by {rangeParams.groupBy}
-                                </p>
-                            </div>
-                            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
-                                {RANGE_OPTIONS.map((opt) => {
-                                    const active = range === opt.key;
-                                    return (
-                                        <button
-                                            key={opt.key}
-                                            type="button"
-                                            onClick={() => setRange(opt.key)}
-                                            className={cn(
-                                                "relative px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors",
-                                                active ? "text-[#3525CD]" : "text-slate-600 hover:text-slate-900",
-                                            )}
-                                        >
-                                            {active && (
-                                                <motion.span
-                                                    layoutId="furnitureRevenueRange"
-                                                    transition={transition}
-                                                    className="absolute inset-0 rounded-lg bg-white shadow-xs"
-                                                />
-                                            )}
-                                            <span className="relative z-10">{opt.label}</span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
+                <Card noPadding className="lg:col-span-2 min-w-0 overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border-b border-slate-200 px-6 py-4">
+                        <div className="min-w-0">
+                            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <TrendingUp size={18} className="text-indigo-600" />
+                                Revenue Trend
+                            </h2>
+                            <p className="text-xs text-slate-500">
+                                Store revenue grouped by {rangeParams.groupBy}
+                            </p>
                         </div>
+                        <div className="inline-flex rounded-lg bg-slate-200/80 p-1">
+                            {RANGE_OPTIONS.map((opt) => {
+                                const active = range === opt.key;
+                                return (
+                                    <button
+                                        key={opt.key}
+                                        type="button"
+                                        onClick={() => setRange(opt.key)}
+                                        className={cn(
+                                            "relative px-3 py-1.5 text-xs font-semibold rounded-md transition-colors",
+                                            active ? "text-slate-900" : "text-slate-600 hover:text-slate-900",
+                                        )}
+                                    >
+                                        {active && (
+                                            <motion.span
+                                                layoutId="furnitureRevenueRange"
+                                                transition={transition}
+                                                className="absolute inset-0 rounded-md bg-white border border-slate-300 shadow-xs"
+                                            />
+                                        )}
+                                        <span className="relative z-10">{opt.label}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    <CardBody className="p-6">
 
                         {revenueQuery.isLoading ? (
                             <Skeleton className="h-72 w-full rounded-xl" />
@@ -722,17 +717,17 @@ export default function FurnitureDashboardPage() {
                     </CardBody>
                 </Card>
 
-                <Card className="min-w-0">
-                    <CardBody className="space-y-4">
-                        <div className="flex items-center justify-between gap-2">
-                            <div className="min-w-0">
-                                <h2 className="text-base font-bold text-slate-900">Top Selling Products</h2>
-                                <p className="text-xs text-slate-500">Best performers by sales volume</p>
-                            </div>
-                            <Link href="/admin/products" className="text-xs font-semibold text-[#3525CD] hover:underline shrink-0">
-                                Catalog
-                            </Link>
+                <Card noPadding className="min-w-0 overflow-hidden">
+                    <div className="flex items-center justify-between gap-2 bg-slate-50 border-b border-slate-200 px-6 py-4">
+                        <div className="min-w-0">
+                            <h2 className="text-base font-bold text-slate-900">Top Selling Products</h2>
+                            <p className="text-xs text-slate-500">Best performers by sales volume</p>
                         </div>
+                        <Link href="/admin/products" className="text-xs font-semibold text-indigo-600 hover:underline shrink-0">
+                            Catalog
+                        </Link>
+                    </div>
+                    <CardBody className="p-6">
 
                         {topProductsQuery.isLoading ? (
                             <div className="space-y-3">
@@ -749,7 +744,7 @@ export default function FurnitureDashboardPage() {
                                 No top selling products data yet.
                             </div>
                         ) : (
-                            <div className="divide-y divide-slate-100">
+                            <div className="divide-y divide-slate-200">
                                 {topProducts.map((prod, idx) => {
                                     const content = (
                                         <div className="flex items-center justify-between gap-3 py-3 group">
@@ -772,7 +767,7 @@ export default function FurnitureDashboardPage() {
                                                         className="h-9 w-9 rounded-lg object-cover border border-slate-200 shrink-0"
                                                     />
                                                 ) : (
-                                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400 border border-slate-200/70">
+                                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400 border border-slate-300">
                                                         <Package size={15} />
                                                     </div>
                                                 )}
@@ -805,19 +800,19 @@ export default function FurnitureDashboardPage() {
             </div>
 
             {/* Recent Orders Table */}
-            <Card>
-                <CardBody className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="min-w-0">
-                            <h2 className="text-base font-bold text-slate-900">Recent Orders</h2>
-                            <p className="text-xs text-slate-500">Latest customer orders across the store</p>
-                        </div>
-                        <Link href="/admin/orders">
-                            <Button variant="outline" size="sm">
-                                View All Orders →
-                            </Button>
-                        </Link>
+            <Card noPadding className="overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border-b border-slate-200 px-6 py-4">
+                    <div className="min-w-0">
+                        <h2 className="text-base font-bold text-slate-900">Recent Orders</h2>
+                        <p className="text-xs text-slate-500">Latest customer orders across the store</p>
                     </div>
+                    <Link href="/admin/orders">
+                        <Button variant="outline" size="sm">
+                            View All Orders →
+                        </Button>
+                    </Link>
+                </div>
+                <CardBody className="p-6">
 
                     {ordersSampleQuery.isLoading ? (
                         <div className="space-y-2.5">

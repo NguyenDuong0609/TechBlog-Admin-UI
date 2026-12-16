@@ -12,7 +12,12 @@ import {
     Button,
     Card,
     CardBody,
+    DataTableCard,
+    DataTableFooter,
+    DataTableToolbar,
+    DateRangeCluster,
     Drawer,
+    GlassStatCard,
     Input,
     Modal,
     Pagination,
@@ -252,20 +257,24 @@ export default function FurnitureOrdersPage() {
             align: "center",
             render: (_, order) => {
                 const count = order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
-                return <Badge variant="info">{count}</Badge>;
+                return (
+                    <span className="bg-gray-100 text-gray-700 rounded-md px-2 py-0.5 text-xs font-mono">
+                        {count} {count === 1 ? "item" : "items"}
+                    </span>
+                );
             },
         },
         {
             key: "totalAmount",
             header: "Total",
             align: "right",
-            render: (value) => <span className="font-semibold text-slate-800">{formatMoney(value as number | string)}</span>,
+            render: (value) => <span className="font-semibold text-slate-900 tabular-nums">{formatMoney(value as number | string)}</span>,
         },
         {
             key: "paymentStatus",
             header: "Payment",
             render: (_, order) => (
-                <Badge variant={paymentStatusVariant(order.paymentStatus)} dot>
+                <Badge variant={paymentStatusVariant(order.paymentStatus)} size="sm" dot>
                     {order.paymentStatus || "UNPAID"}
                 </Badge>
             ),
@@ -274,19 +283,20 @@ export default function FurnitureOrdersPage() {
             key: "status",
             header: "Status",
             render: (_, order) => (
-                <Badge variant={orderStatusVariant(order.status)} dot>
+                <Badge variant={orderStatusVariant(order.status)} size="sm" dot>
                     {order.status}
                 </Badge>
             ),
         },
         {
             key: "actions",
-            header: "",
-            width: "80px",
+            header: "Actions",
+            align: "right",
+            width: "110px",
             render: (_, order) => (
                 <div className="flex justify-end">
-                    <Button variant="ghost" size="sm" onClick={() => openOrder(order)} aria-label="View order">
-                        <Eye size={16} />
+                    <Button variant="outline" size="sm" icon={Eye} onClick={() => openOrder(order)}>
+                        View
                     </Button>
                 </div>
             ),
@@ -305,7 +315,7 @@ export default function FurnitureOrdersPage() {
                 ]}
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
-                        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+                        <div className="inline-flex rounded-xl border border-slate-300 bg-slate-200/75 backdrop-blur-md p-1 shadow-2xs">
                             {(["orders", "returns", "analytics"] as const).map((tab) => (
                                 <button
                                     key={tab}
@@ -313,13 +323,13 @@ export default function FurnitureOrdersPage() {
                                     onClick={() => setActiveTab(tab)}
                                     className={cn(
                                         "relative px-3.5 py-1.5 text-xs font-bold rounded-lg transition-colors",
-                                        activeTab === tab ? "text-white" : "text-slate-600 hover:text-slate-900",
+                                        activeTab === tab ? "text-white" : "text-slate-700 hover:text-slate-900",
                                     )}
                                 >
                                     {activeTab === tab && (
                                         <motion.span
                                             layoutId="orders-page-tab"
-                                            className="absolute inset-0 rounded-lg bg-[#3525CD]"
+                                            className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#3525CD] to-indigo-600 shadow-sm"
                                             transition={transition}
                                         />
                                     )}
@@ -340,10 +350,38 @@ export default function FurnitureOrdersPage() {
             />
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <Card><CardBody className="flex items-center gap-4"><div className="rounded-xl bg-indigo-50 p-3 text-indigo-600"><ShoppingCart size={22} /></div><div><p className="text-sm text-slate-500">Total orders</p><p className="text-2xl font-bold text-slate-900">{dashboard?.totalOrders ?? 0}</p></div></CardBody></Card>
-                <Card><CardBody className="flex items-center gap-4"><div className="rounded-xl bg-emerald-50 p-3 text-emerald-600"><PackageCheck size={22} /></div><div><p className="text-sm text-slate-500">Paid revenue</p><p className="text-2xl font-bold text-slate-900">{formatMoney(dashboard?.totalRevenue)}</p></div></CardBody></Card>
-                <Card><CardBody className="flex items-center gap-4"><div className="rounded-xl bg-amber-50 p-3 text-amber-600"><ShoppingCart size={22} /></div><div><p className="text-sm text-slate-500">Products</p><p className="text-2xl font-bold text-slate-900">{dashboard?.totalProducts ?? 0}</p></div></CardBody></Card>
-                <Card><CardBody className="flex items-center gap-4"><div className="rounded-xl bg-sky-50 p-3 text-sky-600"><Users size={22} /></div><div><p className="text-sm text-slate-500">Customers</p><p className="text-2xl font-bold text-slate-900">{dashboard?.totalUsers ?? 0}</p></div></CardBody></Card>
+                <GlassStatCard
+                    label="Total Orders"
+                    value={dashboard?.totalOrders ?? 0}
+                    icon={ShoppingCart}
+                    tone="indigo"
+                    footer="All store orders"
+                    badge="Operations"
+                />
+                <GlassStatCard
+                    label="Paid Revenue"
+                    value={formatMoney(dashboard?.totalRevenue)}
+                    icon={PackageCheck}
+                    tone="emerald"
+                    footer="Settled payments"
+                    badge="Revenue"
+                />
+                <GlassStatCard
+                    label="Products"
+                    value={dashboard?.totalProducts ?? 0}
+                    icon={ShoppingCart}
+                    tone="amber"
+                    footer="Catalog inventory"
+                    badge="SKUs"
+                />
+                <GlassStatCard
+                    label="Customers"
+                    value={dashboard?.totalUsers ?? 0}
+                    icon={Users}
+                    tone="sky"
+                    footer="Registered buyers"
+                    badge="Accounts"
+                />
             </div>
 
             {activeTab === "returns" ? (
@@ -523,31 +561,94 @@ export default function FurnitureOrdersPage() {
                     </Card>
                 </div>
             ) : (
-            <Card>
-                <CardBody className="space-y-4">
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-                        <Input placeholder="Search code, name, phone..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} leftIcon={Search} fullWidth />
-                        <Select value={status} onChange={(value) => { setStatus(value as FurnitureOrderStatus | "all"); setPage(1); }} options={statusOptions.map((option) => ({ value: option.value, label: option.label }))} fullWidth />
-                        <Input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} fullWidth />
-                        <Input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} fullWidth />
-                        <Button variant="outline" onClick={() => { setSearch(""); setStatus("all"); setFrom(""); setTo(""); setPage(1); }}>
-                            Reset
-                        </Button>
-                    </div>
-
-                    {error ? (
-                        <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
-                            Failed to load orders: {error instanceof Error ? error.message : "Unknown error"}
+            <DataTableCard>
+                <DataTableToolbar>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex-1 min-w-[220px]">
+                            <Input
+                                placeholder="Search code, name, phone..."
+                                value={search}
+                                onChange={(event) => {
+                                    setSearch(event.target.value);
+                                    setPage(1);
+                                }}
+                                leftIcon={Search}
+                                fullWidth
+                            />
                         </div>
-                    ) : (
-                        <>
-                            <Table columns={columns} data={orders} keyExtractor={(order) => order.id} loading={isLoading} emptyMessage="No orders found" striped />
-                            <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} totalItems={data?.meta.total} itemsPerPage={PAGE_SIZE} />
-                        </>
-                    )}
-                    {isFetching && !isLoading && <p className="text-xs text-slate-400">Refreshing...</p>}
-                </CardBody>
-            </Card>
+                        <div className="w-auto">
+                            <Select
+                                value={status}
+                                onChange={(value) => {
+                                    setStatus(value as FurnitureOrderStatus | "all");
+                                    setPage(1);
+                                }}
+                                options={statusOptions.map((option) => ({ value: option.value, label: option.label }))}
+                                fullWidth
+                            />
+                        </div>
+                        <DateRangeCluster
+                            from={from}
+                            to={to}
+                            onFromChange={(val) => {
+                                setFrom(val);
+                                setPage(1);
+                            }}
+                            onToChange={(val) => {
+                                setTo(val);
+                                setPage(1);
+                            }}
+                        />
+                        {(search || status !== "all" || from || to) && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                icon={RotateCcw}
+                                onClick={() => {
+                                    setSearch("");
+                                    setStatus("all");
+                                    setFrom("");
+                                    setTo("");
+                                    setPage(1);
+                                }}
+                            >
+                                Reset
+                            </Button>
+                        )}
+                    </div>
+                </DataTableToolbar>
+
+                {error ? (
+                    <div className="m-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+                        Failed to load orders: {error instanceof Error ? error.message : "Unknown error"}
+                    </div>
+                ) : (
+                    <>
+                        <Table
+                            columns={columns}
+                            data={orders}
+                            keyExtractor={(order) => order.id}
+                            loading={isLoading}
+                            emptyMessage="No orders found"
+                            striped
+                        />
+                        <DataTableFooter className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex-1 min-w-0">
+                                <Pagination
+                                    currentPage={page}
+                                    totalPages={totalPages}
+                                    onPageChange={setPage}
+                                    totalItems={data?.meta.total}
+                                    itemsPerPage={PAGE_SIZE}
+                                />
+                            </div>
+                            {isFetching && !isLoading && (
+                                <span className="text-xs font-medium text-slate-500">Refreshing...</span>
+                            )}
+                        </DataTableFooter>
+                    </>
+                )}
+            </DataTableCard>
             )}
 
             <Drawer
@@ -591,7 +692,7 @@ export default function FurnitureOrdersPage() {
                             const isTerminated = selectedOrder.status === "CANCELLED" || selectedOrder.status === "REFUNDED";
                             const currentIdx = ORDER_FLOW_STEPS.indexOf(selectedOrder.status);
                             return (
-                                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                                <div className="rounded-xl border border-slate-300 bg-slate-50 p-3.5">
                                     {isTerminated ? (
                                         <div className="flex items-center justify-between text-xs">
                                             <span className="font-semibold text-slate-600">Order Status</span>
@@ -647,46 +748,46 @@ export default function FurnitureOrdersPage() {
                             );
                         })()}
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="min-w-0 rounded-xl border border-slate-200/70 bg-slate-50 p-3.5">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Customer</p>
-                                <p className="mt-1 font-semibold text-sm text-slate-800 min-w-0 break-words">{selectedOrder.user?.name || selectedOrder.shippingName}</p>
-                                <p className="text-xs text-slate-500 min-w-0 break-all">{selectedOrder.user?.email || selectedOrder.contactEmail}</p>
+                            <div className="min-w-0 rounded-xl border border-violet-300 bg-violet-50/70 p-3.5">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-violet-800">Customer</p>
+                                <p className="mt-1 font-semibold text-sm text-slate-900 min-w-0 break-words">{selectedOrder.user?.name || selectedOrder.shippingName}</p>
+                                <p className="text-xs text-slate-600 min-w-0 break-all">{selectedOrder.user?.email || selectedOrder.contactEmail}</p>
                             </div>
-                            <div className="min-w-0 rounded-xl border border-slate-200/70 bg-slate-50 p-3.5">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Shipping Address</p>
-                                <p className="mt-1 font-semibold text-sm text-slate-800 min-w-0 break-words">{selectedOrder.shippingPhone}</p>
-                                <p className="text-xs text-slate-500 min-w-0 break-words">{selectedOrder.shippingAddress}{selectedOrder.shippingCity ? `, ${selectedOrder.shippingCity}` : ""}</p>
+                            <div className="min-w-0 rounded-xl border border-amber-300 bg-amber-50/70 p-3.5">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Shipping Address</p>
+                                <p className="mt-1 font-semibold text-sm text-slate-900 min-w-0 break-words">{selectedOrder.shippingPhone}</p>
+                                <p className="text-xs text-slate-600 min-w-0 break-words">{selectedOrder.shippingAddress}{selectedOrder.shippingCity ? `, ${selectedOrder.shippingCity}` : ""}</p>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-slate-200/70 bg-white p-3.5">
+                        <div className="flex flex-wrap gap-x-8 gap-y-3 rounded-xl border border-sky-300 bg-sky-50/70 p-4">
                             <div className="min-w-0">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total</p>
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-sky-800">Total</p>
                                 <p className="mt-1 font-bold text-slate-900 tabular-nums break-words">{formatMoney(selectedOrder.totalAmount)}</p>
                             </div>
                             <div className="min-w-0">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Shipping</p>
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-sky-800">Shipping</p>
                                 <p className="mt-1 font-bold text-slate-900 tabular-nums break-words">{formatMoney(selectedOrder.shippingFee)}</p>
                             </div>
                             <div className="min-w-0">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Payment</p>
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-sky-800">Payment</p>
                                 <div className="mt-1">
                                     <Badge variant={paymentStatusVariant(selectedOrder.paymentStatus)} size="sm">
                                         {selectedOrder.paymentStatus || "UNPAID"}
                                     </Badge>
                                 </div>
                             </div>
-                            <div className="min-w-0">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Method</p>
-                                <p className="mt-1 font-semibold text-sm text-slate-800 min-w-0 break-words">
+                            <div className="min-w-0 flex-1">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-sky-800">Method</p>
+                                <p className="mt-1 font-semibold text-sm text-slate-900 min-w-0 break-words">
                                     {selectedOrder.paymentMethod ? selectedOrder.paymentMethod.replace(/_/g, " ") : "—"}
                                 </p>
                             </div>
                         </div>
 
                         <div>
-                            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Order Items</p>
-                            <div className="overflow-hidden rounded-xl border border-slate-200 divide-y divide-slate-100">
+                            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">Order Items</p>
+                            <div className="overflow-hidden rounded-xl border border-slate-300 bg-white divide-y divide-slate-200">
                                 {(selectedOrder.items ?? []).map((item) => {
                                     const itemImg = (item as { image?: string; product?: { images?: Array<{ url?: string }> } }).image
                                         || (item as { product?: { images?: Array<{ url?: string }> } }).product?.images?.[0]?.url;
@@ -695,11 +796,11 @@ export default function FurnitureOrdersPage() {
                                             <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
                                                 {itemImg && (
                                                     // eslint-disable-next-line @next/next/no-img-element
-                                                    <img src={itemImg} alt={item.name} className="h-9 w-9 rounded-lg object-cover border border-slate-200 shrink-0" />
+                                                    <img src={itemImg} alt={item.name} className="h-9 w-9 rounded-lg object-cover border border-slate-300 shrink-0" />
                                                 )}
-                                                <span className="font-medium text-slate-700 min-w-0 break-words">{item.name}</span>
+                                                <span className="font-medium text-slate-800 min-w-0 break-words">{item.name}</span>
                                             </div>
-                                            <span className="text-xs font-semibold text-slate-600 tabular-nums shrink-0">{item.quantity} × {formatMoney(item.price)}</span>
+                                            <span className="text-xs font-semibold text-slate-700 tabular-nums shrink-0">{item.quantity} × {formatMoney(item.price)}</span>
                                         </div>
                                     );
                                 })}
@@ -707,9 +808,12 @@ export default function FurnitureOrdersPage() {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <Select label="Next Status" value={nextStatus} onChange={(value) => setNextStatus(value as FurnitureOrderStatus)} options={nextStatusOptions.map((value) => ({ value, label: value }))} fullWidth />
-                            <Input label="Internal Note" placeholder="Optional note..." value={statusNote} onChange={(event) => setStatusNote(event.target.value)} fullWidth />
+                        <div className="rounded-xl border border-indigo-300 bg-indigo-50/60 p-4 space-y-3">
+                            <p className="text-xs font-bold uppercase tracking-wider text-indigo-900">Update Fulfillment Status</p>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <Select label="Next Status" value={nextStatus} onChange={(value) => setNextStatus(value as FurnitureOrderStatus)} options={nextStatusOptions.map((value) => ({ value, label: value }))} fullWidth />
+                                <Input label="Internal Note" placeholder="Optional note..." value={statusNote} onChange={(event) => setStatusNote(event.target.value)} fullWidth />
+                            </div>
                         </div>
 
                         {(selectedOrder.statusHistory ?? []).length > 0 && (
@@ -717,7 +821,7 @@ export default function FurnitureOrdersPage() {
                                 <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Status History</p>
                                 <div className="space-y-2">
                                     {selectedOrder.statusHistory?.slice(0, 5).map((entry) => (
-                                        <div key={entry.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-xs min-w-0">
+                                        <div key={entry.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs min-w-0">
                                             <span className="font-semibold text-slate-700 min-w-0 break-words">{entry.status}</span>
                                             <span className="text-slate-500 tabular-nums shrink-0">{formatDateTime(entry.createdAt)}</span>
                                         </div>

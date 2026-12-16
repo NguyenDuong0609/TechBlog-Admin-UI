@@ -11,12 +11,12 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
-    default: "bg-slate-100 text-slate-700",
-    primary: "bg-blue-100 text-blue-700",
-    success: "bg-green-100 text-green-700",
-    warning: "bg-amber-100 text-amber-700",
-    danger: "bg-red-100 text-red-700",
-    info: "bg-cyan-100 text-cyan-700",
+    default: "bg-gradient-to-r from-slate-100 to-slate-200/80 text-slate-700 border border-slate-300",
+    primary: "bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-800 border border-blue-300",
+    success: "bg-gradient-to-r from-emerald-50 to-teal-50 text-emerald-800 border border-emerald-300",
+    warning: "bg-gradient-to-r from-amber-50 to-orange-50 text-amber-900 border border-amber-300",
+    danger: "bg-gradient-to-r from-rose-50 to-red-50 text-rose-800 border border-rose-300",
+    info: "bg-gradient-to-r from-cyan-50 to-sky-50 text-cyan-800 border border-cyan-300",
 };
 
 const dotVariantStyles: Record<BadgeVariant, string> = {

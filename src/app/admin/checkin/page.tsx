@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import { spring } from "@/motion/transitions";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Badge, Button, Card, CardBody } from "@/components/ui";
+import { Badge, Button, Card, CardBody, GlassStatCard } from "@/components/ui";
 import { checkinApi } from "@/lib/api/checkin.api";
 import { projectQueryKey } from "@/lib/query-keys";
 import { toast } from "@/lib/toast";
@@ -107,28 +107,20 @@ export default function CheckinPage() {
             />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Card>
-                    <CardBody className="flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-medium uppercase text-slate-400">Today</p>
-                            <p className="mt-1 text-lg font-bold text-slate-800">
-                                {checkedIn ? "Completed" : "Pending"}
-                            </p>
-                        </div>
-                        <Badge variant={checkedIn ? "success" : "warning"}>
-                            {checkedIn ? "Checked In" : "Not Yet"}
-                        </Badge>
-                    </CardBody>
-                </Card>
-
-                <Card>
-                    <CardBody className="flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-medium uppercase text-slate-400">Current Streak</p>
-                            <p className="mt-1 text-2xl font-bold text-slate-800 tabular-nums">
-                                {currentStreak} days
-                            </p>
-                        </div>
+                <GlassStatCard
+                    label="Today"
+                    value={checkedIn ? "Completed" : "Pending"}
+                    icon={CheckCircle2}
+                    tone="emerald"
+                    footer="Daily attendance"
+                    badge={checkedIn ? "Checked In" : "Not Yet"}
+                />
+                <GlassStatCard
+                    label="Current Streak"
+                    value={`${currentStreak} days`}
+                    tone="amber"
+                    footer="Consecutive check-ins"
+                    iconNode={
                         <motion.div
                             animate={
                                 currentStreak > 0
@@ -136,29 +128,18 @@ export default function CheckinPage() {
                                     : { scale: 1 }
                             }
                             transition={{ ...spring, repeat: currentStreak > 0 ? 1 : 0 }}
-                            className={cn(
-                                "p-2.5 rounded-xl",
-                                currentStreak > 0 ? "bg-amber-50 text-amber-500" : "bg-slate-100 text-slate-400",
-                            )}
                         >
-                            <Flame className="w-7 h-7" />
+                            <Flame className="w-6 h-6" />
                         </motion.div>
-                    </CardBody>
-                </Card>
-
-                <Card>
-                    <CardBody className="flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-medium uppercase text-slate-400">Total Check-ins</p>
-                            <p className="mt-1 text-2xl font-bold text-slate-800 tabular-nums">
-                                {stats?.totalCheckins ?? history.length}
-                            </p>
-                        </div>
-                        <div className="p-2.5 rounded-xl bg-[#3525CD]/10 text-[#3525CD]">
-                            <Trophy className="w-7 h-7" />
-                        </div>
-                    </CardBody>
-                </Card>
+                    }
+                />
+                <GlassStatCard
+                    label="Total Check-ins"
+                    value={stats?.totalCheckins ?? history.length}
+                    icon={Trophy}
+                    tone="indigo"
+                    footer="All-time activity"
+                />
             </div>
 
             <Card>

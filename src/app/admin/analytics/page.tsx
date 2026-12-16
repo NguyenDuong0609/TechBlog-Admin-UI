@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Card, CardHeader, CardBody, Badge, Skeleton } from "@/components/ui";
+import { Card, CardHeader, CardBody, Badge, GlassStatCard, type GlassStatTone, Skeleton } from "@/components/ui";
 import { cn, formatNumber } from "@/lib/utils";
 import { BarChart3, Eye, MessageSquare, Heart, FileText, ArrowUpRight } from "lucide-react";
 import { motion } from "framer-motion";
@@ -105,27 +105,43 @@ export default function AnalyticsPage() {
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
             >
                 {[
-                    { label: "Total Posts", value: stats?.totalPosts ?? posts.length, icon: FileText },
-                    { label: "Total Views", value: stats?.totalViews ?? 0, icon: Eye },
-                    { label: "Total Comments", value: stats?.totalComments ?? 0, icon: MessageSquare },
-                    { label: "Total Reactions", value: stats?.totalReactions ?? 0, icon: Heart },
+                    {
+                        label: "Total Posts",
+                        value: stats?.totalPosts ?? posts.length,
+                        icon: FileText,
+                        tone: "indigo" as GlassStatTone,
+                        footer: "Published & draft",
+                    },
+                    {
+                        label: "Total Views",
+                        value: stats?.totalViews ?? 0,
+                        icon: Eye,
+                        tone: "sky" as GlassStatTone,
+                        footer: "Reader impressions",
+                    },
+                    {
+                        label: "Total Comments",
+                        value: stats?.totalComments ?? 0,
+                        icon: MessageSquare,
+                        tone: "amber" as GlassStatTone,
+                        footer: "Community replies",
+                    },
+                    {
+                        label: "Total Reactions",
+                        value: stats?.totalReactions ?? 0,
+                        icon: Heart,
+                        tone: "rose" as GlassStatTone,
+                        footer: "Likes & bookmarks",
+                    },
                 ].map((item) => (
                     <motion.div key={item.label} variants={fadeInUp}>
-                        <Card className="border-slate-200/80 shadow-2xs">
-                            <CardBody className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                                        {item.label}
-                                    </p>
-                                    <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
-                                        {formatNumber(item.value)}
-                                    </p>
-                                </div>
-                                <div className="p-2.5 rounded-xl bg-[#3525CD]/10 text-[#3525CD]">
-                                    <item.icon size={20} />
-                                </div>
-                            </CardBody>
-                        </Card>
+                        <GlassStatCard
+                            label={item.label}
+                            value={formatNumber(item.value)}
+                            icon={item.icon}
+                            tone={item.tone}
+                            footer={item.footer}
+                        />
                     </motion.div>
                 ))}
             </motion.div>

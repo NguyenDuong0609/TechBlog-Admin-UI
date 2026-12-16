@@ -134,7 +134,7 @@ export default function NotificationBell() {
                         exit="exit"
                         className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg border border-slate-200 z-50 overflow-hidden"
                     >
-                        <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100">
+                        <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200">
                             <span className="text-xs font-bold text-slate-700">Notifications</span>
                             {unreadCount > 0 && (
                                 <button
@@ -173,7 +173,7 @@ export default function NotificationBell() {
                                 ))
                             )}
                         </div>
-                        <div className="border-t border-slate-100 px-4 py-2 text-center bg-slate-50/60">
+                        <div className="border-t border-slate-200 px-4 py-2 text-center bg-slate-50/60">
                             <Link
                                 href="/admin/notifications"
                                 onClick={() => setOpen(false)}

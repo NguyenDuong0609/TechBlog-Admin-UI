@@ -126,7 +126,7 @@ export default function FurnitureSupportChatPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <Card className={cn("lg:col-span-1", mobileShowChat ? "hidden lg:block" : "block")}>
                     <CardBody className="p-0 divide-y divide-slate-100">
-                        <div className="p-3.5 space-y-2.5 border-b border-slate-100">
+                        <div className="p-3.5 space-y-2.5 border-b border-slate-200">
                             <div className="flex items-center justify-between">
                                 <h2 className="text-sm font-semibold text-slate-800">Customer Conversations</h2>
                                 <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
@@ -196,7 +196,7 @@ export default function FurnitureSupportChatPage() {
 
                 <Card className={cn("lg:col-span-2", mobileShowChat ? "block" : "hidden lg:block")}>
                     <CardBody className="flex flex-col h-[580px] p-0">
-                        <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-100">
+                        <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
                             <div className="flex items-center gap-2 min-w-0">
                                 <button
                                     type="button"
@@ -275,7 +275,7 @@ export default function FurnitureSupportChatPage() {
                                     if (!messageText.trim()) return;
                                     sendMutation.mutate({ id: activeConvId, content: messageText.trim() });
                                 }}
-                                className="flex gap-2 p-4 border-t border-slate-100 bg-white"
+                                className="flex gap-2 p-4 border-t border-slate-200 bg-white"
                             >
                                 <Input
                                     placeholder="Reply to customer..."

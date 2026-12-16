@@ -70,7 +70,7 @@ export default function EditPostPage() {
 
     if (isLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <div className="flex flex-col items-center gap-3">
                     <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
                     <p className="text-sm text-slate-500 font-medium">Loading post...</p>
@@ -489,7 +489,7 @@ function EditPostForm({ post, postId }: { post: Post; postId: string }) {
                                         ) : (
                                             <div className="space-y-2 max-h-48 overflow-y-auto">
                                                 {revisions.map((rev) => (
-                                                    <div key={rev.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-0">
+                                                    <div key={rev.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-200 last:border-0">
                                                         <div className="min-w-0">
                                                             <span className="font-semibold text-slate-700">v{rev.version}</span>
                                                             <span className="ml-1.5 text-slate-500 truncate">{rev.status}</span>

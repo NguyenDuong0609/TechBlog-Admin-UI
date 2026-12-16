@@ -16,7 +16,7 @@ export default function EditFurnitureProductPage() {
     if (isLoading) {
         return (
             <PageWrapper>
-                <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+                <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                     <div className="flex flex-col items-center gap-3">
                         <Loader2 className="w-8 h-8 text-[#3525CD] animate-spin" />
                         <p className="text-sm text-slate-500 font-medium">Loading product...</p>

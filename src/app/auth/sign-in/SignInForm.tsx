@@ -95,7 +95,7 @@ export default function SignInForm({ projects }: SignInFormProps) {
     };
 
     return (
-        <Card className="border border-slate-200/60 shadow-sm">
+        <Card className="bg-white border border-slate-300 shadow-md">
             <CardHeader
                 title="Sign in"
                 subtitle="Choose a site, then sign in to its admin workspace"
@@ -191,7 +191,7 @@ export default function SignInForm({ projects }: SignInFormProps) {
                 </form>
             </CardBody>
             {projectId === "techblog" && (
-                <CardFooter className="text-center justify-center border-t border-slate-100/60 py-6 px-8">
+                <CardFooter className="text-center justify-center border-t border-slate-200 py-6 px-8">
                     <p className="text-xs font-medium text-slate-500">
                         Don’t have an account?{" "}
                         <Link href="/auth/sign-up" className="font-bold text-blue-600 hover:text-blue-500 transition-colors">

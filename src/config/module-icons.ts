@@ -13,11 +13,11 @@ import {
   FileText,
   FolderHeart,
   FolderOpen,
+  Gauge,
   Globe,
   History,
   Image as ImageIcon,
   Layers,
-  LayoutDashboard,
   Lightbulb,
   MessageCircle,
   MessageSquare,
@@ -38,7 +38,7 @@ import {
 } from "lucide-react";
 
 const MODULE_ICONS: Record<string, LucideIcon> = {
-  dashboard: LayoutDashboard,
+  dashboard: Gauge,
   posts: FileText,
   "shadcn-posts": FileText,
   series: Layers,

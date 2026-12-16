@@ -309,12 +309,15 @@ export function ProductEditorForm({ product }: { product?: FurnitureProduct }) {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 {/* Left Column (2/3) */}
                 <div className="lg:col-span-2 min-w-0 space-y-6">
-                    {/* General Information */}
-                    <Card>
-                        <CardBody className="space-y-5">
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-                                General Information
+                    {/* Basic Information */}
+                    <Card noPadding className="overflow-hidden">
+                        <div className="flex items-center gap-2.5 bg-gradient-to-r from-indigo-50 to-indigo-100/60 border-b border-indigo-200 px-6 py-3.5">
+                            <span className="h-2.5 w-2.5 rounded-full bg-indigo-600" />
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-950">
+                                Basic Information
                             </h3>
+                        </div>
+                        <CardBody className="p-6 space-y-5">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 [&>*]:min-w-0">
                                 <Input
                                     label="Product Name"
@@ -351,21 +354,20 @@ export function ProductEditorForm({ product }: { product?: FurnitureProduct }) {
                         </CardBody>
                     </Card>
 
-                    {/* Product Gallery */}
-                    <Card>
-                        <CardBody className="space-y-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                    <ImageIcon size={16} className="text-[#3525CD]" />
-                                    <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-                                        Product Gallery ({form.images.length})
-                                    </h3>
-                                </div>
-                                {!isEdit && (
-                                    <label
-                                        className={cn(
-                                            "inline-flex cursor-pointer shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors",
-                                            uploadingImage && "opacity-60 pointer-events-none",
+                    {/* Media Gallery */}
+                    <Card noPadding className="overflow-hidden">
+                        <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-sky-50 to-sky-100/60 border-b border-sky-200 px-6 py-3.5">
+                            <div className="flex items-center gap-2.5">
+                                <ImageIcon size={16} className="text-sky-600" />
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-sky-950">
+                                    Media Gallery ({form.images.length})
+                                </h3>
+                            </div>
+                            {!isEdit && (
+                                <label
+                                    className={cn(
+                                        "inline-flex cursor-pointer shrink-0 items-center gap-2 rounded-lg border border-sky-300 bg-white hover:bg-sky-100/60 px-3 py-1.5 text-xs font-semibold text-sky-900 transition-colors",
+                                        uploadingImage && "opacity-60 pointer-events-none",
                                         )}
                                     >
                                         {uploadingImage ? (
@@ -384,6 +386,7 @@ export function ProductEditorForm({ product }: { product?: FurnitureProduct }) {
                                     </label>
                                 )}
                             </div>
+                            <CardBody className="p-6 space-y-4">
 
                             {!isEdit && (
                                 <div className="flex gap-2">
@@ -505,19 +508,21 @@ export function ProductEditorForm({ product }: { product?: FurnitureProduct }) {
                     </Card>
 
                     {/* Variants (2-row clean cards, zero horizontal overflow) */}
-                    <Card>
-                        <CardBody className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-                                    Variants ({form.variants.length})
+                    <Card noPadding className="overflow-hidden">
+                        <div className="flex items-center justify-between bg-gradient-to-r from-amber-50 to-amber-100/60 border-b border-amber-200 px-6 py-3.5">
+                            <div className="flex items-center gap-2.5">
+                                <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-950">
+                                    Specifications &amp; Variants ({form.variants.length})
                                 </h3>
-                                {!isEdit && (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="secondary"
-                                        icon={Plus}
-                                        onClick={() =>
+                            </div>
+                            {!isEdit && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="secondary"
+                                    icon={Plus}
+                                    onClick={() =>
                                             setForm((current) => ({
                                                 ...current,
                                                 variants: [
@@ -531,6 +536,7 @@ export function ProductEditorForm({ product }: { product?: FurnitureProduct }) {
                                     </Button>
                                 )}
                             </div>
+                            <CardBody className="p-6 space-y-4">
 
                             {form.variants.length === 0 ? (
                                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-6 text-center text-xs text-slate-400">
@@ -681,13 +687,16 @@ export function ProductEditorForm({ product }: { product?: FurnitureProduct }) {
                 </div>
 
                 {/* Right Column (1/3) */}
-                <div className="min-w-0 space-y-6">
+                <div className="min-w-0 space-y-6 lg:sticky lg:top-24">
                     {/* Pricing & Inventory */}
-                    <Card>
-                        <CardBody className="space-y-4">
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-                                Pricing & Inventory
+                    <Card noPadding className="overflow-hidden">
+                        <div className="flex items-center gap-2.5 bg-gradient-to-r from-emerald-50 to-emerald-100/60 border-b border-emerald-200 px-6 py-3.5">
+                            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-950">
+                                Pricing &amp; Inventory
                             </h3>
+                        </div>
+                        <CardBody className="p-6 space-y-4 bg-emerald-50/30">
                             <Input
                                 label="Regular Price (VND)"
                                 type="number"
@@ -727,11 +736,14 @@ export function ProductEditorForm({ product }: { product?: FurnitureProduct }) {
                     </Card>
 
                     {/* Organization */}
-                    <Card>
-                        <CardBody className="space-y-4">
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                    <Card noPadding className="overflow-hidden">
+                        <div className="flex items-center gap-2.5 bg-gradient-to-r from-violet-50 to-violet-100/60 border-b border-violet-200 px-6 py-3.5">
+                            <span className="h-2.5 w-2.5 rounded-full bg-violet-600" />
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-violet-950">
                                 Organization
                             </h3>
+                        </div>
+                        <CardBody className="p-6 space-y-4">
                             <Select
                                 label="Category"
                                 value={form.categoryId}
@@ -761,11 +773,14 @@ export function ProductEditorForm({ product }: { product?: FurnitureProduct }) {
                     </Card>
 
                     {/* Visibility */}
-                    <Card>
-                        <CardBody className="space-y-4">
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-                                Visibility
+                    <Card noPadding className="overflow-hidden">
+                        <div className="flex items-center gap-2.5 bg-gradient-to-r from-slate-100 to-slate-200/70 border-b border-slate-200 px-6 py-3.5">
+                            <span className="h-2.5 w-2.5 rounded-full bg-slate-700" />
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                Publishing Visibility
                             </h3>
+                        </div>
+                        <CardBody className="p-6 space-y-4">
                             <Toggle
                                 checked={form.isActive}
                                 onChange={(checked) => setForm((c) => ({ ...c, isActive: checked }))}

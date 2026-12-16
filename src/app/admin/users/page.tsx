@@ -10,9 +10,10 @@ const FurnitureCustomersPage = dynamic(
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import {
-    Card,
-    CardBody,
     Button,
+    DataTableCard,
+    DataTableFooter,
+    DataTableToolbar,
     Input,
     Badge,
     Avatar,
@@ -259,7 +260,7 @@ function TechBlogUsersPage() {
                         {user.isActive ? <Lock size={15} /> : <Unlock size={15} />}
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(user)}>
-                        <Edit size={16} />
+                        <Edit size={16} /> Edit
                     </Button>
                     <Button
                         variant="ghost"
@@ -276,7 +277,7 @@ function TechBlogUsersPage() {
 
     if (isLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-200">
                 <div className="flex flex-col items-center gap-3">
                     <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
                     <p className="text-sm text-slate-500 font-medium">Loading users...</p>
@@ -322,10 +323,10 @@ function TechBlogUsersPage() {
                 }
             />
 
-            <Card>
-                <CardBody>
-                    <div className="flex flex-col sm:flex-row gap-4">
-                        <div className="flex-1">
+            <DataTableCard>
+                <DataTableToolbar>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex-1 min-w-[220px]">
                             <Input
                                 placeholder="Search by name, username, or email..."
                                 value={searchQuery}
@@ -337,51 +338,50 @@ function TechBlogUsersPage() {
                                 fullWidth
                             />
                         </div>
-                        <div className="flex gap-3">
-                            <div className="w-40">
-                                <Select
-                                    options={roleOptions}
-                                    value={roleFilter}
-                                    onChange={(val) => {
-                                        setRoleFilter(val);
-                                        setCurrentPage(1);
-                                    }}
-                                    fullWidth
-                                />
-                            </div>
-                            <div className="w-40">
-                                <Select
-                                    options={statusOptions}
-                                    value={statusFilter}
-                                    onChange={(val) => {
-                                        setStatusFilter(val);
-                                        setCurrentPage(1);
-                                    }}
-                                    fullWidth
-                                />
-                            </div>
+                        <div className="w-auto">
+                            <Select
+                                options={roleOptions}
+                                value={roleFilter}
+                                onChange={(val) => {
+                                    setRoleFilter(val);
+                                    setCurrentPage(1);
+                                }}
+                                fullWidth
+                            />
+                        </div>
+                        <div className="w-auto">
+                            <Select
+                                options={statusOptions}
+                                value={statusFilter}
+                                onChange={(val) => {
+                                    setStatusFilter(val);
+                                    setCurrentPage(1);
+                                }}
+                                fullWidth
+                            />
                         </div>
                     </div>
-                </CardBody>
-            </Card>
+                </DataTableToolbar>
 
-            <Card noPadding>
                 <Table
                     columns={columns}
                     data={paginatedUsers}
                     keyExtractor={(user) => user.id}
                     emptyMessage="No users found"
                 />
-                {totalPages > 1 && (
-                    <div className="p-4 border-t border-slate-100 flex justify-end">
+                <DataTableFooter className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-slate-500 tabular-nums">
+                        {totalCount} user{totalCount === 1 ? "" : "s"}
+                    </span>
+                    {totalPages > 1 && (
                         <Pagination
                             currentPage={currentPage}
                             totalPages={totalPages}
                             onPageChange={setCurrentPage}
                         />
-                    </div>
-                )}
-            </Card>
+                    )}
+                </DataTableFooter>
+            </DataTableCard>
 
             <Modal
                 isOpen={isFormOpen}
@@ -542,7 +542,7 @@ function TechBlogUsersPage() {
                             exit="exit"
                             className="fixed right-0 top-0 z-50 h-full w-full max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col"
                         >
-                            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
                                 <h3 className="text-sm font-bold text-slate-900">User Details</h3>
                                 <button
                                     type="button"
@@ -576,7 +576,7 @@ function TechBlogUsersPage() {
                                         </div>
                                     </div>
                                 </div>
-                                <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-xs">
+                                <div className="space-y-3 rounded-xl border border-slate-300 bg-slate-50/50 p-4 text-xs">
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="flex items-center gap-2 text-slate-500"><Mail size={14} /> Email</span>
                                         <span className="font-semibold text-slate-800 truncate">{detailUser.email}</span>
@@ -593,7 +593,7 @@ function TechBlogUsersPage() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="border-t border-slate-100 px-6 py-4 flex items-center justify-end gap-2 bg-slate-50/60">
+                            <div className="border-t border-slate-200 px-6 py-4 flex items-center justify-end gap-2 bg-slate-50/60">
                                 <Button
                                     variant="outline"
                                     size="sm"

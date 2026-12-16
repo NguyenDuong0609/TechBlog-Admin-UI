@@ -83,7 +83,7 @@ export default function SignUpForm({ projects }: SignUpFormProps) {
     };
 
     return (
-        <Card className="border border-slate-200/60 shadow-sm">
+        <Card className="bg-white border border-slate-300 shadow-md">
             <CardHeader
                 title="Create account"
                 subtitle={`Create an account for ${projects.find((project) => project.id === projectId)?.name ?? "your project"}`}
@@ -206,7 +206,7 @@ export default function SignUpForm({ projects }: SignUpFormProps) {
                     </Button>
                 </form>
             </CardBody>
-            <CardFooter className="text-center justify-center border-t border-slate-100/60 py-6 px-8">
+            <CardFooter className="text-center justify-center border-t border-slate-200 py-6 px-8">
                 <p className="text-xs font-medium text-slate-500">
                     Already have an account?{" "}
                     <Link href="/auth/sign-in" className="font-bold text-blue-600 hover:text-blue-500 transition-colors">

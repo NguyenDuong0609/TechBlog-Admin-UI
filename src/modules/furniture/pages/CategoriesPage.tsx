@@ -4,10 +4,11 @@ import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import {
-    Badge,
     Button,
-    Card,
-    CardBody,
+    DataTableCard,
+    DataTableFooter,
+    DataTableToolbar,
+    GlassStatCard,
     Input,
     Modal,
     Pagination,
@@ -175,7 +176,7 @@ export default function FurnitureCategoriesPage() {
             key: "_count",
             header: "Products",
             align: "center",
-            render: (_, category) => <Badge variant="primary">{category._count?.products ?? 0}</Badge>,
+            render: (_, category) => <span className="bg-gray-100 text-gray-700 rounded-md px-2 py-0.5 text-xs font-mono">{category._count?.products ?? 0}</span>,
         },
         {
             key: "updatedAt",
@@ -189,7 +190,7 @@ export default function FurnitureCategoriesPage() {
             render: (_, category) => (
                 <div className="flex justify-end gap-1">
                     <Button variant="ghost" size="sm" onClick={() => openEdit(category)} aria-label="Edit category">
-                        <Edit size={16} />
+                        <Edit size={16} /> Edit
                     </Button>
                     <Button
                         variant="ghost"
@@ -228,85 +229,96 @@ export default function FurnitureCategoriesPage() {
                 animate="animate"
                 className="grid grid-cols-1 sm:grid-cols-3 gap-4"
             >
-                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Tổng danh mục</p>
-                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{flatCategories.length}</p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-indigo-50 text-indigo-600"><FolderTree size={18} /></div>
+                <motion.div variants={fadeInUp}>
+                    <GlassStatCard
+                        label="Tổng danh mục"
+                        value={flatCategories.length}
+                        icon={FolderTree}
+                        tone="amber"
+                        footer="Toàn bộ cây danh mục"
+                    />
                 </motion.div>
-                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Danh mục gốc</p>
-                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{flatCategories.filter((c) => c.depth === 0).length}</p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-slate-100 text-slate-600"><Layers size={18} /></div>
+                <motion.div variants={fadeInUp}>
+                    <GlassStatCard
+                        label="Danh mục gốc"
+                        value={flatCategories.filter((c) => c.depth === 0).length}
+                        icon={Layers}
+                        tone="indigo"
+                        footer="Nhóm cấp 1"
+                    />
                 </motion.div>
-                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Đang hiển thị</p>
-                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{filteredCategories.length}</p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600"><Eye size={18} /></div>
+                <motion.div variants={fadeInUp}>
+                    <GlassStatCard
+                        label="Đang hiển thị"
+                        value={filteredCategories.length}
+                        icon={Eye}
+                        tone="emerald"
+                        footer="Kết quả theo bộ lọc"
+                    />
                 </motion.div>
             </motion.div>
 
-            <Card>
-                <CardBody className="space-y-4">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <Input
-                            placeholder="Search categories..."
-                            value={search}
-                            onChange={(event) => {
-                                setSearch(event.target.value);
-                                setPage(1);
-                            }}
-                            leftIcon={Search}
-                            className="sm:max-w-md"
-                            fullWidth
-                        />
-                        <p className="text-sm text-slate-500">{filteredCategories.length} categories</p>
-                    </div>
-
-                    {error ? (
-                        <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
-                            Failed to load categories: {error instanceof Error ? error.message : "Unknown error"}
-                        </div>
-                    ) : !isLoading && filteredCategories.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-14 px-6 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
-                            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white border border-slate-200 text-slate-400 mb-3 shadow-2xs">
-                                <FolderTree size={22} />
-                            </div>
-                            <h3 className="text-sm font-bold text-slate-900">
-                                {search.trim() ? "Không tìm thấy danh mục phù hợp" : "Chưa có danh mục nào"}
-                            </h3>
-                            <p className="mt-1 text-xs text-slate-500 max-w-xs">
-                                {search.trim()
-                                    ? `Không có danh mục nào khớp với "${search}".`
-                                    : "Hãy tạo danh mục đầu tiên để sắp xếp sản phẩm."}
-                            </p>
-                            <div className="mt-4">
-                                {search.trim() ? (
-                                    <Button variant="outline" size="sm" onClick={() => setSearch("")}>
-                                        Xóa tìm kiếm
-                                    </Button>
-                                ) : (
-                                    <Button icon={Plus} size="sm" onClick={openCreate}>
-                                        Tạo danh mục đầu tiên
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                    ) : (
-                        <>
-                            <Table
-                                columns={columns}
-                                data={paginatedCategories}
-                                keyExtractor={(category) => category.id}
-                                loading={isLoading}
-                                emptyMessage="No categories found"
-                                striped
+            <DataTableCard>
+                <DataTableToolbar>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex-1 min-w-[220px]">
+                            <Input
+                                placeholder="Search categories..."
+                                value={search}
+                                onChange={(event) => {
+                                    setSearch(event.target.value);
+                                    setPage(1);
+                                }}
+                                leftIcon={Search}
+                                fullWidth
                             />
+                        </div>
+                        <p className="text-xs font-medium text-slate-600 tabular-nums ml-auto">
+                            {filteredCategories.length} categories
+                        </p>
+                    </div>
+                </DataTableToolbar>
+
+                {error ? (
+                    <div className="m-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+                        Failed to load categories: {error instanceof Error ? error.message : "Unknown error"}
+                    </div>
+                ) : !isLoading && filteredCategories.length === 0 ? (
+                    <div className="m-5 flex flex-col items-center justify-center py-14 px-6 text-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white border border-slate-300 text-slate-500 mb-3 shadow-2xs">
+                            <FolderTree size={22} />
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900">
+                            {search.trim() ? "Không tìm thấy danh mục phù hợp" : "Chưa có danh mục nào"}
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500 max-w-xs">
+                            {search.trim()
+                                ? `Không có danh mục nào khớp với "${search}".`
+                                : "Hãy tạo danh mục đầu tiên để sắp xếp sản phẩm."}
+                        </p>
+                        <div className="mt-4">
+                            {search.trim() ? (
+                                <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                                    Xóa tìm kiếm
+                                </Button>
+                            ) : (
+                                <Button icon={Plus} size="sm" onClick={openCreate}>
+                                    Tạo danh mục đầu tiên
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                        <Table
+                            columns={columns}
+                            data={paginatedCategories}
+                            keyExtractor={(category) => category.id}
+                            loading={isLoading}
+                            emptyMessage="No categories found"
+                            striped
+                        />
+                        <DataTableFooter>
                             <Pagination
                                 currentPage={page}
                                 totalPages={totalPages}
@@ -314,10 +326,10 @@ export default function FurnitureCategoriesPage() {
                                 totalItems={filteredCategories.length}
                                 itemsPerPage={PAGE_SIZE}
                             />
-                        </>
-                    )}
-                </CardBody>
-            </Card>
+                        </DataTableFooter>
+                    </>
+                )}
+            </DataTableCard>
 
             <Modal
                 isOpen={isFormOpen}

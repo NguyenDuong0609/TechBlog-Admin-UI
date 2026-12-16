@@ -75,7 +75,7 @@ export default function ResetPasswordForm({ projects }: ResetPasswordFormProps) 
     };
 
     return (
-        <Card className="border border-slate-200/60 shadow-sm">
+        <Card className="bg-white border border-slate-300 shadow-md">
             <CardHeader
                 title="Reset password"
                 subtitle={
@@ -300,7 +300,7 @@ export default function ResetPasswordForm({ projects }: ResetPasswordFormProps) 
                     )}
                 </AnimatePresence>
             </CardBody>
-            <CardFooter className="text-center justify-center border-t border-slate-100/60 py-6 px-8">
+            <CardFooter className="text-center justify-center border-t border-slate-200 py-6 px-8">
                 <Link
                     href="/auth/sign-in"
                     className="inline-flex items-center gap-2.5 text-xs font-bold text-blue-600 hover:text-blue-500 transition-colors"
