@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Edit2, Loader2, Plus, Search, Tag, Trash2, Upload } from "lucide-react";
+import { motion } from "framer-motion";
+import { containerVariants, fadeInUp } from "@/motion/variants";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Button, Card, CardBody, Input, Modal } from "@/components/ui";
@@ -109,11 +111,41 @@ export default function FurnitureBrandsPage() {
                     ) : error ? (
                         <p className="text-sm text-red-600">{(error as Error).message}</p>
                     ) : filtered.length === 0 ? (
-                        <p className="py-10 text-center text-sm text-slate-400">No brands found.</p>
+                        <div className="flex flex-col items-center justify-center py-12 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
+                            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white border border-slate-200 text-slate-400 mb-3 shadow-2xs">
+                                <Tag size={22} />
+                            </div>
+                            <p className="text-sm font-bold text-slate-800">
+                                {search.trim() ? "No matching brands" : "No brands yet"}
+                            </p>
+                            <p className="text-xs text-slate-500 mt-1 mb-4">
+                                {search.trim()
+                                    ? `No brands match "${search}".`
+                                    : "Create your first furniture brand to organize products."}
+                            </p>
+                            {search.trim() ? (
+                                <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                                    Clear search
+                                </Button>
+                            ) : (
+                                <Button icon={Plus} size="sm" onClick={openCreate}>
+                                    Add Brand
+                                </Button>
+                            )}
+                        </div>
                     ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <motion.div
+                            variants={containerVariants}
+                            initial="initial"
+                            animate="animate"
+                            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+                        >
                             {filtered.map((brand) => (
-                                <div key={brand.id} className="rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-3">
+                                <motion.div
+                                    key={brand.id}
+                                    variants={fadeInUp}
+                                    className="rounded-xl border border-slate-200 bg-white p-4 flex items-center justify-between gap-3 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all duration-200"
+                                >
                                     <div className="flex items-center gap-3 min-w-0">
                                         {brand.logo ? (
                                             // eslint-disable-next-line @next/next/no-img-element
@@ -136,9 +168,9 @@ export default function FurnitureBrandsPage() {
                                             <Trash2 size={14} />
                                         </Button>
                                     </div>
-                                </div>
+                                </motion.div>
                             ))}
-                        </div>
+                        </motion.div>
                     )}
                 </CardBody>
             </Card>
@@ -182,12 +214,24 @@ export default function FurnitureBrandsPage() {
                         required
                     />
                     <div className="space-y-2">
-                        <Input
-                            label="Logo URL"
-                            value={form.logo}
-                            onChange={(e) => setForm((f) => ({ ...f, logo: e.target.value }))}
-                            fullWidth
-                        />
+                        <div className="flex items-end gap-3">
+                            <div className="h-12 w-12 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                                {form.logo ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={form.logo} alt="Brand logo preview" className="h-full w-full object-cover" />
+                                ) : (
+                                    <Tag size={18} className="text-slate-400" />
+                                )}
+                            </div>
+                            <div className="flex-1">
+                                <Input
+                                    label="Logo URL"
+                                    value={form.logo}
+                                    onChange={(e) => setForm((f) => ({ ...f, logo: e.target.value }))}
+                                    fullWidth
+                                />
+                            </div>
+                        </div>
                         <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
                             <Upload size={14} />
                             <span>{uploadingLogo ? "Uploading..." : "Upload Logo"}</span>

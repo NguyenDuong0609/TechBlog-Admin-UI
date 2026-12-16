@@ -2,12 +2,15 @@
 
 
 import { projectQueryKey } from "@/lib/query-keys";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Card, CardBody, Button, Badge, Select, Input, Modal } from "@/components/ui";
-import { formatDate } from "@/lib/utils";
+import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
+import { AnimatePresence, motion } from "framer-motion";
+import { fadeInUp } from "@/motion/variants";
+import { cn, formatDate } from "@/lib/utils";
 import { MessageSquare, EyeOff, Eye, Trash2, Loader2, Reply, Edit2, GitBranch, Send } from "lucide-react";
 import { usePostList } from "@/modules/techblog/posts/hooks/usePosts";
 import { commentsApi } from "@/lib/api/comments.api";
@@ -39,8 +42,11 @@ function CommentItem({
     const [editText, setEditText] = useState(comment.content);
 
     return (
-        <div className={depth > 0 ? "ml-8 pl-4 border-l-2 border-slate-100 mt-3" : "mt-4"}>
-            <div className="p-4 rounded-xl bg-white border border-slate-200/80 space-y-3">
+        <div className={depth > 0 ? "relative ml-6 sm:ml-8 pl-4 border-l-2 border-indigo-200/80 mt-3" : "mt-4"}>
+            {depth > 0 && (
+                <span className="absolute -left-[2px] top-6 h-0.5 w-3 bg-indigo-200/80" aria-hidden="true" />
+            )}
+            <div className="p-4 rounded-xl bg-white border border-slate-200/80 space-y-3 shadow-2xs">
                 <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -56,30 +62,39 @@ function CommentItem({
                                 </Badge>
                             )}
                         </div>
-                        {editing ? (
-                            <div className="flex gap-2 mt-2">
-                                <Input
-                                    value={editText}
-                                    onChange={(e) => setEditText(e.target.value)}
-                                    fullWidth
-                                />
-                                <Button
-                                    size="sm"
-                                    onClick={async () => {
-                                        if (!editText.trim()) return;
-                                        await onEdit(comment.id, editText.trim());
-                                        setEditing(false);
-                                    }}
+                        <AnimatePresence mode="wait">
+                            {editing ? (
+                                <motion.div
+                                    key="edit-comment-form"
+                                    variants={fadeInUp}
+                                    initial="initial"
+                                    animate="animate"
+                                    exit="exit"
+                                    className="flex gap-2 mt-2"
                                 >
-                                    Save
-                                </Button>
-                                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                                    Cancel
-                                </Button>
-                            </div>
-                        ) : (
-                            <p className="text-sm text-slate-600">{comment.content}</p>
-                        )}
+                                    <Input
+                                        value={editText}
+                                        onChange={(e) => setEditText(e.target.value)}
+                                        fullWidth
+                                    />
+                                    <Button
+                                        size="sm"
+                                        onClick={async () => {
+                                            if (!editText.trim()) return;
+                                            await onEdit(comment.id, editText.trim());
+                                            setEditing(false);
+                                        }}
+                                    >
+                                        Save
+                                    </Button>
+                                    <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                                        Cancel
+                                    </Button>
+                                </motion.div>
+                            ) : (
+                                <p className="text-sm text-slate-600">{comment.content}</p>
+                            )}
+                        </AnimatePresence>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                         <Button
@@ -139,28 +154,37 @@ function CommentItem({
                         </Button>
                     </div>
                 </div>
-                {replying && (
-                    <div className="flex gap-2 pt-2 border-t border-slate-100">
-                        <Input
-                            placeholder="Write a reply..."
-                            value={replyText}
-                            onChange={(e) => setReplyText(e.target.value)}
-                            fullWidth
-                        />
-                        <Button
-                            size="sm"
-                            icon={Send}
-                            onClick={async () => {
-                                if (!replyText.trim()) return;
-                                await onReply(comment.id, replyText.trim());
-                                setReplyText("");
-                                setReplying(false);
-                            }}
+                <AnimatePresence>
+                    {replying && (
+                        <motion.div
+                            key="reply-comment-form"
+                            variants={fadeInUp}
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            className="flex gap-2 pt-2 border-t border-slate-100"
                         >
-                            Reply
-                        </Button>
-                    </div>
-                )}
+                            <Input
+                                placeholder="Write a reply..."
+                                value={replyText}
+                                onChange={(e) => setReplyText(e.target.value)}
+                                fullWidth
+                            />
+                            <Button
+                                size="sm"
+                                icon={Send}
+                                onClick={async () => {
+                                    if (!replyText.trim()) return;
+                                    await onReply(comment.id, replyText.trim());
+                                    setReplyText("");
+                                    setReplying(false);
+                                }}
+                            >
+                                Reply
+                            </Button>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
             </div>
             {comment.children?.map((child) => (
                 <CommentItem
@@ -183,8 +207,10 @@ export default function CommentsPage() {
     const queryClient = useQueryClient();
     const { data: posts = [], isLoading: postsLoading } = usePostList({ limit: 100 });
     const [selectedPostId, setSelectedPostId] = useState<string>("");
+    const [statusFilter, setStatusFilter] = useState<"all" | "hidden">("all");
     const [newComment, setNewComment] = useState("");
     const [inspectingComment, setInspectingComment] = useState<CommentNode | null>(null);
+    const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
 
     const activePostId = selectedPostId || posts[0]?.id || "";
 
@@ -273,6 +299,19 @@ export default function CommentsPage() {
 
     const postOptions = posts.map((p) => ({ value: p.id, label: p.title }));
 
+    const filteredComments = useMemo(() => {
+        if (statusFilter === "all") return comments;
+        const filterHidden = (nodes: CommentNode[]): CommentNode[] =>
+            nodes.reduce<CommentNode[]>((acc, node) => {
+                const filteredChildren = node.children ? filterHidden(node.children) : [];
+                if (node.isHidden || filteredChildren.length > 0) {
+                    acc.push({ ...node, children: filteredChildren });
+                }
+                return acc;
+            }, []);
+        return filterHidden(comments);
+    }, [comments, statusFilter]);
+
     return (
         <PageWrapper className="space-y-6">
             <PageHeader
@@ -290,14 +329,36 @@ export default function CommentsPage() {
                     {postsLoading ? (
                         <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
                     ) : (
-                        <div className="max-w-lg">
-                            <Select
-                                label="Select Post"
-                                options={postOptions}
-                                value={activePostId}
-                                onChange={(val) => setSelectedPostId(val)}
-                                fullWidth
-                            />
+                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                            <div className="flex-1 max-w-lg">
+                                <Select
+                                    label="Select Post"
+                                    options={postOptions}
+                                    value={activePostId}
+                                    onChange={(val) => setSelectedPostId(val)}
+                                    fullWidth
+                                />
+                            </div>
+                            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 self-start sm:self-auto">
+                                {([
+                                    { key: "all", label: "All" },
+                                    { key: "hidden", label: "Hidden" },
+                                ] as const).map((tab) => (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        onClick={() => setStatusFilter(tab.key)}
+                                        className={cn(
+                                            "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all",
+                                            statusFilter === tab.key
+                                                ? "bg-white text-[#3525CD] shadow-2xs"
+                                                : "text-slate-600 hover:text-slate-900"
+                                        )}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                ))}
+                            </div>
                         </div>
                     )}
                     {activePostId && (
@@ -330,21 +391,23 @@ export default function CommentsPage() {
                 <div className="flex bg-white h-48 items-center justify-center rounded-xl border border-slate-100">
                     <Loader2 className="w-6 h-6 text-indigo-600 animate-spin" />
                 </div>
-            ) : comments.length === 0 ? (
+            ) : filteredComments.length === 0 ? (
                 <Card>
                     <CardBody className="text-center py-12 text-slate-400">
-                        No comments found for this post.
+                        {statusFilter === "hidden"
+                            ? "No hidden comments found for this post."
+                            : "No comments found for this post."}
                     </CardBody>
                 </Card>
             ) : (
                 <div>
-                    {comments.map((c) => (
+                    {filteredComments.map((c) => (
                         <CommentItem
                             key={c.id}
                             comment={c}
                             onHide={(id) => hideMutation.mutate(id)}
                             onUnhide={(id) => unhideMutation.mutate(id)}
-                            onDelete={(id) => deleteMutation.mutate(id)}
+                            onDelete={(id) => setDeletingCommentId(id)}
                             onReply={async (id, content) => {
                                 await replyMutation.mutateAsync({ id, content });
                             }}
@@ -356,6 +419,19 @@ export default function CommentsPage() {
                     ))}
                 </div>
             )}
+
+            <ConfirmDeleteModal
+                isOpen={!!deletingCommentId}
+                onClose={() => setDeletingCommentId(null)}
+                onConfirm={async () => {
+                    if (!deletingCommentId) return;
+                    await deleteMutation.mutateAsync(deletingCommentId);
+                    setDeletingCommentId(null);
+                }}
+                title="Delete Comment"
+                message="Are you sure you want to permanently delete this comment and its replies?"
+                isLoading={deleteMutation.isPending}
+            />
 
             <Modal
                 isOpen={!!inspectingComment}

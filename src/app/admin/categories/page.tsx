@@ -17,7 +17,9 @@ import {
     type TableColumn,
 } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
-import { FolderOpen, Plus, Search, Edit, Trash2, Loader2, AlertCircle } from "lucide-react";
+import { FolderOpen, Plus, Search, Edit, Trash2, Loader2, AlertCircle, Layers, Eye } from "lucide-react";
+import { motion } from "framer-motion";
+import { containerVariants, fadeInUp } from "@/motion/variants";
 import { slugify } from "@/lib/utils";
 import {
     useCategoryList,
@@ -221,6 +223,35 @@ function TechBlogCategoriesPage() {
                 }
             />
 
+            <motion.div
+                variants={containerVariants}
+                initial="initial"
+                animate="animate"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+            >
+                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Tổng danh mục</p>
+                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{categories.length}</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-indigo-50 text-indigo-600"><FolderOpen size={18} /></div>
+                </motion.div>
+                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Danh mục gốc</p>
+                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{categories.length}</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-slate-100 text-slate-600"><Layers size={18} /></div>
+                </motion.div>
+                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Đang hiển thị</p>
+                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{filteredCategories.length}</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600"><Eye size={18} /></div>
+                </motion.div>
+            </motion.div>
+
             <Card>
                 <CardBody>
                     <div className="max-w-md">
@@ -239,12 +270,39 @@ function TechBlogCategoriesPage() {
             </Card>
 
             <Card noPadding>
-                <Table
-                    columns={columns}
-                    data={paginatedCategories}
-                    keyExtractor={(cat) => cat.id}
-                    emptyMessage="No categories found"
-                />
+                {filteredCategories.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-14 px-6 text-center">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 mb-3">
+                            <FolderOpen size={24} />
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900">
+                            {searchQuery.trim() ? "Không tìm thấy danh mục phù hợp" : "Chưa có danh mục nào"}
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500 max-w-xs">
+                            {searchQuery.trim()
+                                ? `Không có danh mục nào khớp với từ khóa "${searchQuery}".`
+                                : "Hãy tạo danh mục đầu tiên để phân loại bài viết."}
+                        </p>
+                        <div className="mt-4">
+                            {searchQuery.trim() ? (
+                                <Button variant="outline" size="sm" onClick={() => setSearchQuery("")}>
+                                    Xóa bộ lọc tìm kiếm
+                                </Button>
+                            ) : (
+                                <Button icon={Plus} size="sm" onClick={handleOpenCreate}>
+                                    Tạo danh mục đầu tiên
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                ) : (
+                    <Table
+                        columns={columns}
+                        data={paginatedCategories}
+                        keyExtractor={(cat) => cat.id}
+                        emptyMessage="No categories found"
+                    />
+                )}
                 {totalPages > 1 && (
                     <div className="p-4 border-t border-slate-100 flex justify-end">
                         <Pagination

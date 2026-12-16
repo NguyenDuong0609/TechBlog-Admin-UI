@@ -28,7 +28,7 @@ export function FloatingSaveBar({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 20, scale: 0.95 }}
                     transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                    className="fixed bottom-8 right-8 z-40 flex items-center gap-3 p-2 bg-indigo-900 text-white rounded-2xl shadow-2xl border border-white/20"
+                    className="fixed bottom-8 right-8 z-40 flex items-center gap-3 p-2 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80"
                 >
                     <div className="px-4 py-2">
                         <p className="text-xs font-bold whitespace-nowrap">Unsaved Changes</p>

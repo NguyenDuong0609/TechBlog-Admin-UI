@@ -3,14 +3,16 @@
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { PageHeader } from "@/components/common";
-import { Card, CardBody, Button, Input, Select, Badge } from "@/components/ui";
+import { PageWrapper } from "@/components/layout/PageWrapper";
+import { Card, CardBody, Button, Input, Select, Badge, Dropdown } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
+import { AnimatePresence, motion } from "framer-motion";
+import { fadeInUp } from "@/motion/variants";
+import { transition } from "@/motion/transitions";
 import dynamic from "next/dynamic";
 import { cn, slugify } from "@/lib/utils";
 import {
-    EMPTY_TIPTAP_DOC,
     normalizeTipTapContent,
-    type TipTapDoc,
 } from "@/lib/editor-extensions";
 import {
     Edit,
@@ -27,6 +29,8 @@ import {
     RotateCcw,
     Share2,
     ShieldCheck,
+    MoreHorizontal,
+    ChevronDown,
 } from "lucide-react";
 import {
     usePostDetail,
@@ -44,7 +48,7 @@ import { PostPreviewModal } from "@/components/modals/PostPreviewModal";
 import { useCategoryList } from "@/modules/techblog/categories/hooks/useCategories";
 import { useTagList } from "@/features/tags/hooks/useTags";
 import { useAuthStore } from "@/store/auth.store";
-import { getUserRoleName, type PostLevel } from "@/types/api";
+import { getUserRoleName, type Post, type PostLevel } from "@/types/api";
 import { toast } from "@/lib/toast";
 
 const RichTextEditor = dynamic(
@@ -60,13 +64,37 @@ const levelOptions = [
 ];
 
 export default function EditPostPage() {
-    const router = useRouter();
     const params = useParams();
     const postId = params.id as string;
+    const { data: post, isLoading, error: loadError } = usePostDetail(postId);
+
+    if (isLoading) {
+        return (
+            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
+                <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
+                    <p className="text-sm text-slate-500 font-medium">Loading post...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (loadError || !post) {
+        return (
+            <div className="p-6 bg-red-50 text-red-600 rounded-xl border border-red-100">
+                Error loading post: {(loadError as Error)?.message || "Post not found"}
+            </div>
+        );
+    }
+
+    return <EditPostForm key={post.id} post={post} postId={postId} />;
+}
+
+function EditPostForm({ post, postId }: { post: Post; postId: string }) {
+    const router = useRouter();
     const user = useAuthStore((s) => s.user);
     const isAdmin = getUserRoleName(user?.role) === "Admin";
 
-    const { data: post, isLoading, error: loadError } = usePostDetail(postId);
     const { data: categories = [] } = useCategoryList();
     const { data: tags = [] } = useTagList();
     const { data: moderationLogs = [] } = useModerationLogs(postId);
@@ -82,22 +110,23 @@ export default function EditPostPage() {
 
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
-    const [initialized, setInitialized] = useState(false);
     const [isDirty, setIsDirty] = useState(false);
     const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+    const [seoOpen, setSeoOpen] = useState(false);
+    const [historyTab, setHistoryTab] = useState<"revisions" | "moderation">("revisions");
 
-    const [formData, setFormData] = useState({
-        title: "",
-        slug: "",
-        excerpt: "",
-        content: EMPTY_TIPTAP_DOC as TipTapDoc,
-        coverImage: "",
-        categoryId: "",
-        level: "basic" as PostLevel,
-        tagIds: [] as string[],
-        metaTitle: "",
-        metaDescription: "",
-    });
+    const [formData, setFormData] = useState(() => ({
+        title: post.title || "",
+        slug: post.slug || "",
+        excerpt: post.excerpt || "",
+        content: normalizeTipTapContent(post.content),
+        coverImage: post.coverImage || "",
+        categoryId: post.categoryId || post.category?.id || "",
+        level: (post.level || "basic") as PostLevel,
+        tagIds: post.tags?.map((t) => t.id) || [],
+        metaTitle: post.metaTitle || "",
+        metaDescription: post.metaDescription || "",
+    }));
 
     useEffect(() => {
         if (!isDirty) return;
@@ -108,24 +137,6 @@ export default function EditPostPage() {
         window.addEventListener("beforeunload", handleBeforeUnload);
         return () => window.removeEventListener("beforeunload", handleBeforeUnload);
     }, [isDirty]);
-
-    useEffect(() => {
-        if (post && !initialized) {
-            setFormData({
-                title: post.title || "",
-                slug: post.slug || "",
-                excerpt: post.excerpt || "",
-                content: normalizeTipTapContent(post.content),
-                coverImage: post.coverImage || "",
-                categoryId: post.categoryId || post.category?.id || "",
-                level: post.level || "basic",
-                tagIds: post.tags?.map((t) => t.id) || [],
-                metaTitle: post.metaTitle || "",
-                metaDescription: post.metaDescription || "",
-            });
-            setInitialized(true);
-        }
-    }, [post, initialized]);
 
     const categoryOptions = [
         { value: "", label: "Select a category" },
@@ -176,27 +187,8 @@ export default function EditPostPage() {
         }
     };
 
-    if (isLoading) {
-        return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
-                <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
-                    <p className="text-sm text-slate-500 font-medium">Loading post...</p>
-                </div>
-            </div>
-        );
-    }
-
-    if (loadError || !post) {
-        return (
-            <div className="p-6 bg-red-50 text-red-600 rounded-xl border border-red-100">
-                Error loading post: {(loadError as Error)?.message || "Post not found"}
-            </div>
-        );
-    }
-
     return (
-        <div className="space-y-6">
+        <PageWrapper className="space-y-6">
             <PageHeader
                 title="Edit Post"
                 description={`Editing "${post.title}"`}
@@ -207,38 +199,10 @@ export default function EditPostPage() {
                     { label: "Edit" },
                 ]}
                 actions={
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Badge variant={post.status === "PUBLISHED" ? "success" : "warning"}>
                             {post.status}
                         </Badge>
-                        <Button variant="ghost" icon={ArrowLeft} onClick={() => router.back()}>
-                            Back
-                        </Button>
-                        <Button
-                            variant="outline"
-                            icon={Eye}
-                            isLoading={preview.isLoading}
-                            onClick={() => preview.openPreview(formData.title, formData.content)}
-                        >
-                            Xem trước
-                        </Button>
-                        <Button
-                            variant="outline"
-                            icon={Share2}
-                            isLoading={createPreviewTokenMutation.isPending}
-                            onClick={async () => {
-                                const res = await createPreviewTokenMutation.mutateAsync(postId);
-                                if (res?.token) {
-                                    const clientOrigin =
-                                        process.env.NEXT_PUBLIC_CLIENT_URL || "http://localhost:3001";
-                                    const url = `${clientOrigin}/blog/preview/${res.token}`;
-                                    await navigator.clipboard?.writeText(url).catch(() => {});
-                                    toast.success(`Preview link copied (${res.token.slice(0, 12)}...)`);
-                                }
-                            }}
-                        >
-                            Share Preview
-                        </Button>
                         {post.status === "DRAFT" && (
                             <Button
                                 variant="outline"
@@ -266,13 +230,46 @@ export default function EditPostPage() {
                         >
                             Save Changes
                         </Button>
-                        <Button
-                            variant="danger"
-                            icon={Trash2}
-                            onClick={() => setIsDeleteOpen(true)}
-                        >
-                            Delete
-                        </Button>
+                        <Dropdown
+                            trigger={
+                                <Button variant="outline" size="md" title="More options" aria-label="More options">
+                                    <MoreHorizontal size={16} />
+                                </Button>
+                            }
+                            items={[
+                                {
+                                    label: "Xem trước",
+                                    icon: Eye,
+                                    onClick: () => preview.openPreview(formData.title, formData.content),
+                                },
+                                {
+                                    label: "Share Preview",
+                                    icon: Share2,
+                                    onClick: async () => {
+                                        const res = await createPreviewTokenMutation.mutateAsync(postId);
+                                        if (res?.token) {
+                                            const clientOrigin =
+                                                process.env.NEXT_PUBLIC_CLIENT_URL || "http://localhost:3001";
+                                            const url = `${clientOrigin}/blog/preview/${res.token}`;
+                                            await navigator.clipboard?.writeText(url).catch(() => {});
+                                            toast.success(`Preview link copied (${res.token.slice(0, 12)}...)`);
+                                        }
+                                    },
+                                },
+                                {
+                                    label: "Back",
+                                    icon: ArrowLeft,
+                                    onClick: () => router.back(),
+                                },
+                                { label: "", divider: true },
+                                {
+                                    label: "Delete",
+                                    icon: Trash2,
+                                    danger: true,
+                                    onClick: () => setIsDeleteOpen(true),
+                                },
+                            ]}
+                        />
                     </div>
                 }
             />
@@ -401,90 +398,152 @@ export default function EditPostPage() {
 
                     <Card>
                         <CardBody className="space-y-4">
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-                                SEO Metadata
-                            </h3>
-                            <Input
-                                label="Meta Title"
-                                value={formData.metaTitle}
-                                onChange={(e) => setFormData({ ...formData, metaTitle: e.target.value })}
-                                fullWidth
-                            />
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-medium text-slate-700">Meta Description</label>
-                                <textarea
-                                    rows={3}
-                                    value={formData.metaDescription}
-                                    onChange={(e) =>
-                                        setFormData({ ...formData, metaDescription: e.target.value })
-                                    }
-                                    className="w-full px-4 py-2.5 rounded-lg bg-white border border-slate-200 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            <button
+                                type="button"
+                                onClick={() => setSeoOpen((v) => !v)}
+                                className="w-full flex items-center justify-between text-left"
+                            >
+                                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                                    SEO Metadata
+                                </h3>
+                                <ChevronDown
+                                    size={16}
+                                    className={cn(
+                                        "text-slate-400 transition-transform duration-200",
+                                        seoOpen ? "rotate-180" : "rotate-0"
+                                    )}
                                 />
-                            </div>
-                        </CardBody>
-                    </Card>
-
-                    <Card>
-                        <CardBody className="space-y-3">
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                                <ShieldCheck size={14} /> Moderation Logs ({moderationLogs.length})
-                            </h3>
-                            {moderationLogs.length === 0 ? (
-                                <p className="text-xs text-slate-400">No moderation history yet.</p>
-                            ) : (
-                                <div className="space-y-2 max-h-48 overflow-y-auto">
-                                    {moderationLogs.map((log) => (
-                                        <div key={log.id} className="text-xs border-l-2 border-indigo-200 pl-2.5 py-0.5">
-                                            <div className="font-semibold text-slate-700">{log.action}</div>
-                                            {log.reason && (
-                                                <div className="text-slate-500">{log.reason}</div>
-                                            )}
-                                            <div className="text-[10px] text-slate-400">
-                                                {new Date(log.created_at).toLocaleString()}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </CardBody>
-                    </Card>
-
-                    <Card>
-                        <CardBody className="space-y-3">
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                                <History size={14} /> Revisions ({revisions.length})
-                            </h3>
-                            {revisions.length === 0 ? (
-                                <p className="text-xs text-slate-400">No revisions recorded yet.</p>
-                            ) : (
-                                <div className="space-y-2 max-h-48 overflow-y-auto">
-                                    {revisions.map((rev) => (
-                                        <div key={rev.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-0">
-                                            <div className="min-w-0">
-                                                <span className="font-semibold text-slate-700">v{rev.version}</span>
-                                                <span className="ml-1.5 text-slate-500 truncate">{rev.status}</span>
-                                                <div className="text-[10px] text-slate-400">
-                                                    {new Date(rev.created_at).toLocaleString()}
-                                                </div>
-                                            </div>
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                title="Restore this revision"
-                                                isLoading={restoreRevisionMutation.isPending}
-                                                onClick={() =>
-                                                    restoreRevisionMutation.mutate({
-                                                        id: postId,
-                                                        version: rev.version,
-                                                    })
+                            </button>
+                            <AnimatePresence initial={false}>
+                                {seoOpen && (
+                                    <motion.div
+                                        initial={{ height: 0, opacity: 0 }}
+                                        animate={{ height: "auto", opacity: 1 }}
+                                        exit={{ height: 0, opacity: 0 }}
+                                        transition={transition}
+                                        className="overflow-hidden space-y-4 pt-1"
+                                    >
+                                        <Input
+                                            label="Meta Title"
+                                            value={formData.metaTitle}
+                                            onChange={(e) => setFormData({ ...formData, metaTitle: e.target.value })}
+                                            fullWidth
+                                        />
+                                        <div className="space-y-1.5">
+                                            <label className="text-sm font-medium text-slate-700">Meta Description</label>
+                                            <textarea
+                                                rows={3}
+                                                value={formData.metaDescription}
+                                                onChange={(e) =>
+                                                    setFormData({ ...formData, metaDescription: e.target.value })
                                                 }
-                                            >
-                                                <RotateCcw size={13} />
-                                            </Button>
+                                                className="w-full px-4 py-2.5 rounded-lg bg-white border border-slate-200 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#3525CD]/20 focus:border-[#3525CD]"
+                                            />
                                         </div>
-                                    ))}
-                                </div>
-                            )}
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </CardBody>
+                    </Card>
+
+                    <Card>
+                        <CardBody className="space-y-4">
+                            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                                {([
+                                    { key: "revisions", label: `Revisions (${revisions.length})`, icon: History },
+                                    { key: "moderation", label: `Moderation (${moderationLogs.length})`, icon: ShieldCheck },
+                                ] as const).map((tab) => (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        onClick={() => setHistoryTab(tab.key)}
+                                        className={cn(
+                                            "relative flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-colors",
+                                            historyTab === tab.key ? "text-slate-900" : "text-slate-500 hover:text-slate-700"
+                                        )}
+                                    >
+                                        {historyTab === tab.key && (
+                                            <motion.span
+                                                layoutId="edit-post-history-tab"
+                                                className="absolute inset-0 rounded-lg bg-white shadow-2xs"
+                                                transition={transition}
+                                            />
+                                        )}
+                                        <tab.icon size={12} className="relative z-10" />
+                                        <span className="relative z-10">{tab.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+
+                            <AnimatePresence mode="wait">
+                                {historyTab === "revisions" ? (
+                                    <motion.div
+                                        key="tab-revisions"
+                                        variants={fadeInUp}
+                                        initial="initial"
+                                        animate="animate"
+                                        exit="exit"
+                                    >
+                                        {revisions.length === 0 ? (
+                                            <p className="text-xs text-slate-400">No revisions recorded yet.</p>
+                                        ) : (
+                                            <div className="space-y-2 max-h-48 overflow-y-auto">
+                                                {revisions.map((rev) => (
+                                                    <div key={rev.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-0">
+                                                        <div className="min-w-0">
+                                                            <span className="font-semibold text-slate-700">v{rev.version}</span>
+                                                            <span className="ml-1.5 text-slate-500 truncate">{rev.status}</span>
+                                                            <div className="text-[10px] text-slate-400 tabular-nums">
+                                                                {new Date(rev.created_at).toLocaleString()}
+                                                            </div>
+                                                        </div>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            title="Restore this revision"
+                                                            isLoading={restoreRevisionMutation.isPending}
+                                                            onClick={() =>
+                                                                restoreRevisionMutation.mutate({
+                                                                    id: postId,
+                                                                    version: rev.version,
+                                                                })
+                                                            }
+                                                        >
+                                                            <RotateCcw size={13} />
+                                                        </Button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </motion.div>
+                                ) : (
+                                    <motion.div
+                                        key="tab-moderation"
+                                        variants={fadeInUp}
+                                        initial="initial"
+                                        animate="animate"
+                                        exit="exit"
+                                    >
+                                        {moderationLogs.length === 0 ? (
+                                            <p className="text-xs text-slate-400">No moderation history yet.</p>
+                                        ) : (
+                                            <div className="space-y-2 max-h-48 overflow-y-auto">
+                                                {moderationLogs.map((log) => (
+                                                    <div key={log.id} className="text-xs border-l-2 border-indigo-200 pl-2.5 py-0.5">
+                                                        <div className="font-semibold text-slate-700">{log.action}</div>
+                                                        {log.reason && (
+                                                            <div className="text-slate-500">{log.reason}</div>
+                                                        )}
+                                                        <div className="text-[10px] text-slate-400 tabular-nums">
+                                                            {new Date(log.created_at).toLocaleString()}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
                         </CardBody>
                     </Card>
                 </div>
@@ -508,6 +567,6 @@ export default function EditPostPage() {
                 isLoading={preview.isLoading}
                 error={preview.error}
             />
-        </div>
+        </PageWrapper>
     );
 }

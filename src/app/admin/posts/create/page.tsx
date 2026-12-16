@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/common";
+import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Card, CardBody, Button, Input, Select } from "@/components/ui";
+import { AnimatePresence, motion } from "framer-motion";
+import { transition } from "@/motion/transitions";
 import dynamic from "next/dynamic";
 import { cn, slugify } from "@/lib/utils";
 import {
@@ -11,7 +14,7 @@ import {
     extractTipTapPlainText,
     type TipTapDoc,
 } from "@/lib/editor-extensions";
-import { FilePlus, Save, ArrowLeft, X, AlertCircle, Globe, Eye, Send } from "lucide-react";
+import { FilePlus, Save, ArrowLeft, X, AlertCircle, Globe, Eye, Send, ChevronDown } from "lucide-react";
 import { useCreatePost, usePublishPost, useSubmitPost } from "@/modules/techblog/posts/hooks/usePosts";
 import { usePostPreview } from "@/modules/techblog/posts/hooks/usePostPreview";
 import { PostPreviewModal } from "@/components/modals/PostPreviewModal";
@@ -47,6 +50,7 @@ export default function CreatePostPage() {
     const [error, setError] = useState<string | null>(null);
     const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
     const [isDirty, setIsDirty] = useState(false);
+    const [seoOpen, setSeoOpen] = useState(false);
     const [formData, setFormData] = useState({
         title: "",
         slug: "",
@@ -131,7 +135,7 @@ export default function CreatePostPage() {
         submitPostMutation.isPending;
 
     return (
-        <div className="space-y-6">
+        <PageWrapper className="space-y-6">
             <PageHeader
                 title="Create Post"
                 description="Write and publish a new technical article"
@@ -294,28 +298,53 @@ export default function CreatePostPage() {
 
                     <Card>
                         <CardBody className="space-y-4">
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-                                SEO Metadata
-                            </h3>
-                            <Input
-                                label="Meta Title"
-                                placeholder="Custom SEO title"
-                                value={formData.metaTitle}
-                                onChange={(e) => setFormData({ ...formData, metaTitle: e.target.value })}
-                                fullWidth
-                            />
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-medium text-slate-700">Meta Description</label>
-                                <textarea
-                                    rows={3}
-                                    placeholder="Custom SEO description"
-                                    value={formData.metaDescription}
-                                    onChange={(e) =>
-                                        setFormData({ ...formData, metaDescription: e.target.value })
-                                    }
-                                    className="w-full px-4 py-2.5 rounded-lg bg-white border border-slate-200 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            <button
+                                type="button"
+                                onClick={() => setSeoOpen((v) => !v)}
+                                className="w-full flex items-center justify-between text-left"
+                            >
+                                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                                    SEO Metadata
+                                </h3>
+                                <ChevronDown
+                                    size={16}
+                                    className={cn(
+                                        "text-slate-400 transition-transform duration-200",
+                                        seoOpen ? "rotate-180" : "rotate-0"
+                                    )}
                                 />
-                            </div>
+                            </button>
+                            <AnimatePresence initial={false}>
+                                {seoOpen && (
+                                    <motion.div
+                                        initial={{ height: 0, opacity: 0 }}
+                                        animate={{ height: "auto", opacity: 1 }}
+                                        exit={{ height: 0, opacity: 0 }}
+                                        transition={transition}
+                                        className="overflow-hidden space-y-4 pt-1"
+                                    >
+                                        <Input
+                                            label="Meta Title"
+                                            placeholder="Custom SEO title"
+                                            value={formData.metaTitle}
+                                            onChange={(e) => setFormData({ ...formData, metaTitle: e.target.value })}
+                                            fullWidth
+                                        />
+                                        <div className="space-y-1.5">
+                                            <label className="text-sm font-medium text-slate-700">Meta Description</label>
+                                            <textarea
+                                                rows={3}
+                                                placeholder="Custom SEO description"
+                                                value={formData.metaDescription}
+                                                onChange={(e) =>
+                                                    setFormData({ ...formData, metaDescription: e.target.value })
+                                                }
+                                                className="w-full px-4 py-2.5 rounded-lg bg-white border border-slate-200 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#3525CD]/20 focus:border-[#3525CD]"
+                                            />
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
                         </CardBody>
                     </Card>
                 </div>
@@ -329,6 +358,6 @@ export default function CreatePostPage() {
                 isLoading={preview.isLoading}
                 error={preview.error}
             />
-        </div>
+        </PageWrapper>
     );
 }

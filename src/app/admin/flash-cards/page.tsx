@@ -7,7 +7,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpenCheck, Check, Clock3, Edit2, Loader2, Plus, RotateCcw, Send, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Button, Card, CardBody, Input, Modal } from "@/components/ui";
+import { Button, Card, CardBody, Input, Modal, Select } from "@/components/ui";
+import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
+import { motion } from "framer-motion";
+import { transition } from "@/motion/transitions";
+import { cn, formatDate } from "@/lib/utils";
 import {
     flashCardsStateApi,
     type FlashCardStateItem,
@@ -16,7 +20,6 @@ import {
 } from "@/lib/api/flash-cards-state.api";
 import { flashCardsApi, type FlashCardItem } from "@/lib/api/flash-cards.api";
 import { toast } from "@/lib/toast";
-import { formatDate } from "@/lib/utils";
 
 type ReviewAction = "submit" | "approve" | "reject" | "publish";
 const PAGE_SIZE = 50;
@@ -28,6 +31,14 @@ const stateLabels: Record<FlashCardStateName, string> = {
     approved_two: "Ready to publish",
     published: "Published",
 };
+
+const WORKFLOW_STEPS: FlashCardStateName[] = [
+    "draft",
+    "in_review",
+    "approved_one",
+    "approved_two",
+    "published",
+];
 
 function stateClass(state: FlashCardStateName) {
     if (state === "published") return "bg-emerald-50 text-emerald-700";
@@ -60,6 +71,7 @@ export default function FlashCardReviewPage() {
     // Library CRUD state
     const [isLibModalOpen, setIsLibModalOpen] = useState(false);
     const [editingLibCard, setEditingLibCard] = useState<FlashCardItem | null>(null);
+    const [deletingLibCard, setDeletingLibCard] = useState<FlashCardItem | null>(null);
     const [libForm, setLibForm] = useState({
         vocabulary: "",
         definition: "",
@@ -214,29 +226,32 @@ export default function FlashCardReviewPage() {
                 ]}
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
-                        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab("workflow")}
-                                className={`px-3 py-1.5 text-xs font-medium rounded-md transition ${
-                                    activeTab === "workflow"
-                                        ? "bg-indigo-600 text-white"
-                                        : "text-slate-600 hover:bg-slate-50"
-                                }`}
-                            >
-                                Review Workflow
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab("library")}
-                                className={`px-3 py-1.5 text-xs font-medium rounded-md transition ${
-                                    activeTab === "library"
-                                        ? "bg-indigo-600 text-white"
-                                        : "text-slate-600 hover:bg-slate-50"
-                                }`}
-                            >
-                                Flash Cards Library
-                            </button>
+                        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+                            {([
+                                { key: "workflow", label: "Review Workflow" },
+                                { key: "library", label: "Flash Cards Library" },
+                            ] as const).map((tab) => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setActiveTab(tab.key)}
+                                    className={cn(
+                                        "relative px-3.5 py-1.5 text-xs font-bold rounded-lg transition-colors",
+                                        activeTab === tab.key
+                                            ? "text-white"
+                                            : "text-slate-600 hover:text-slate-900"
+                                    )}
+                                >
+                                    {activeTab === tab.key && (
+                                        <motion.span
+                                            layoutId="flashcards-tab"
+                                            className="absolute inset-0 rounded-lg bg-[#3525CD]"
+                                            transition={transition}
+                                        />
+                                    )}
+                                    <span className="relative z-10">{tab.label}</span>
+                                </button>
+                            ))}
                         </div>
                         {activeTab === "workflow" ? (
                             <Button
@@ -321,7 +336,7 @@ export default function FlashCardReviewPage() {
                                                     variant="ghost"
                                                     size="sm"
                                                     className="text-red-500 hover:bg-red-50"
-                                                    onClick={() => deleteLibMutation.mutate(item.id)}
+                                                    onClick={() => setDeletingLibCard(item)}
                                                 >
                                                     <Trash2 size={14} />
                                                 </Button>
@@ -346,16 +361,20 @@ export default function FlashCardReviewPage() {
                             {cardsQuery.data?.total ?? 0} total cards · select a card to view transitions and available actions
                         </p>
                     </div>
-                    <select
-                        value={stateFilter}
-                        onChange={(event) => setStateFilter(event.target.value as FlashCardStateName | "")}
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                    >
-                        <option value="">All states</option>
-                        {Object.entries(stateLabels).map(([value, label]) => (
-                            <option key={value} value={value}>{label}</option>
-                        ))}
-                    </select>
+                    <div className="w-48">
+                        <Select
+                            options={[
+                                { value: "", label: "All states" },
+                                ...Object.entries(stateLabels).map(([value, label]) => ({
+                                    value,
+                                    label,
+                                })),
+                            ]}
+                            value={stateFilter}
+                            onChange={(val) => setStateFilter(val as FlashCardStateName | "")}
+                            fullWidth
+                        />
+                    </div>
                 </CardBody>
             </Card>
 
@@ -440,6 +459,58 @@ export default function FlashCardReviewPage() {
             >
                 {selectedCard && (
                     <div className="space-y-5">
+                        {/* 5-step Workflow Progress Bar */}
+                        {(() => {
+                            const currentStepIdx = WORKFLOW_STEPS.indexOf(selectedCard.state);
+                            return (
+                                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                                    <div className="grid grid-cols-5 gap-2">
+                                        {WORKFLOW_STEPS.map((stepKey, idx) => {
+                                            const isCompleted = idx < currentStepIdx;
+                                            const isCurrent = idx === currentStepIdx;
+                                            return (
+                                                <div key={stepKey} className="flex flex-col items-center text-center gap-1.5">
+                                                    <div className="flex items-center w-full">
+                                                        <div
+                                                            className={cn(
+                                                                "h-1.5 flex-1 rounded-full transition-colors",
+                                                                idx === 0 ? "opacity-0" : idx <= currentStepIdx ? "bg-[#3525CD]" : "bg-slate-200"
+                                                            )}
+                                                        />
+                                                        <div
+                                                            className={cn(
+                                                                "h-6 w-6 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold transition-colors",
+                                                                isCurrent
+                                                                    ? "bg-[#3525CD] text-white ring-4 ring-[#3525CD]/15"
+                                                                    : isCompleted
+                                                                      ? "bg-emerald-600 text-white"
+                                                                      : "bg-slate-200 text-slate-500"
+                                                            )}
+                                                        >
+                                                            {isCompleted ? <Check size={12} /> : idx + 1}
+                                                        </div>
+                                                        <div
+                                                            className={cn(
+                                                                "h-1.5 flex-1 rounded-full transition-colors",
+                                                                idx === WORKFLOW_STEPS.length - 1 ? "opacity-0" : idx < currentStepIdx ? "bg-[#3525CD]" : "bg-slate-200"
+                                                            )}
+                                                        />
+                                                    </div>
+                                                    <span
+                                                        className={cn(
+                                                            "text-[10px] font-semibold leading-tight",
+                                                            isCurrent ? "text-[#3525CD]" : isCompleted ? "text-slate-700" : "text-slate-400"
+                                                        )}
+                                                    >
+                                                        {stateLabels[stepKey]}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            );
+                        })()}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${stateClass(selectedCard.state)}`}>
                                 {stateLabels[selectedCard.state]}
@@ -713,6 +784,19 @@ export default function FlashCardReviewPage() {
                     </div>
                 </div>
             </Modal>
+
+            <ConfirmDeleteModal
+                isOpen={!!deletingLibCard}
+                onClose={() => setDeletingLibCard(null)}
+                onConfirm={async () => {
+                    if (!deletingLibCard) return;
+                    await deleteLibMutation.mutateAsync(deletingLibCard.id);
+                    setDeletingLibCard(null);
+                }}
+                title="Delete Flash Card"
+                message={`Are you sure you want to delete "${deletingLibCard?.vocabulary}"?`}
+                isLoading={deleteLibMutation.isPending}
+            />
         </PageWrapper>
     );
 }

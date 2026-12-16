@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Edit2, Loader2, Plus, Ticket, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, Code2, Edit2, Loader2, Plus, Ticket, Trash2, XCircle } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { transition } from "@/motion/transitions";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Badge, Button, Card, CardBody, Input, Modal, Select } from "@/components/ui";
+import { Badge, Button, Card, CardBody, Input, Modal, Select, Toggle } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
 import { furnitureApi } from "../api";
 import { formatDateTime, formatMoney } from "../format";
@@ -29,6 +32,7 @@ interface CouponRecord {
 
 export default function FurnitureCouponsPage() {
     const queryClient = useQueryClient();
+    const [nowMs] = useState(() => Date.now());
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editing, setEditing] = useState<CouponRecord | null>(null);
     const [deleting, setDeleting] = useState<CouponRecord | null>(null);
@@ -50,6 +54,7 @@ export default function FurnitureCouponsPage() {
     const [testCode, setTestCode] = useState("");
     const [testAmount, setTestAmount] = useState("500000");
     const [testResult, setTestResult] = useState<unknown>(null);
+    const [showRawTestJson, setShowRawTestJson] = useState(false);
 
     const listQuery = useQuery({
         queryKey: projectQueryKey(["furniture", "coupons"]),
@@ -165,8 +170,8 @@ export default function FurnitureCouponsPage() {
             />
 
             <Card>
-                <CardBody className="space-y-3">
-                    <h2 className="text-sm font-semibold text-slate-800">Validate Coupon (`POST /coupons/validate`)</h2>
+                <CardBody className="space-y-4">
+                    <h2 className="text-sm font-semibold text-slate-800">Validate Coupon</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                         <Input label="Coupon Code" placeholder="SALE20" value={testCode} onChange={(e) => setTestCode(e.target.value)} fullWidth />
                         <Input label="Order Amount (VND)" type="number" value={testAmount} onChange={(e) => setTestAmount(e.target.value)} fullWidth />
@@ -174,16 +179,82 @@ export default function FurnitureCouponsPage() {
                             icon={CheckCircle2}
                             isLoading={validateMutation.isPending}
                             disabled={!testCode.trim()}
-                            onClick={() => validateMutation.mutate()}
+                            onClick={() => {
+                                setShowRawTestJson(false);
+                                validateMutation.mutate();
+                            }}
                         >
                             Validate
                         </Button>
                     </div>
-                    {testResult !== null && (
-                        <pre className="rounded-lg bg-slate-900 p-3 text-xs text-slate-100 overflow-auto">
-                            {JSON.stringify(testResult, null, 2)}
-                        </pre>
-                    )}
+                    {testResult !== null && (() => {
+                        const resObj = testResult as Record<string, unknown>;
+                        const errText = resObj.error ? String(resObj.error) : null;
+                        const isValid = !errText && resObj.valid !== false;
+                        const discount = resObj.discountAmount ?? resObj.discount ?? resObj.amount;
+                        const finalAmount = resObj.finalAmount;
+
+                        return (
+                            <div
+                                className={cn(
+                                    "rounded-xl border p-4 space-y-3",
+                                    isValid ? "border-emerald-200 bg-emerald-50/60" : "border-red-200 bg-red-50/60",
+                                )}
+                            >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                        {isValid ? (
+                                            <CheckCircle2 size={16} className="text-emerald-600" />
+                                        ) : (
+                                            <XCircle size={16} className="text-red-600" />
+                                        )}
+                                        <Badge variant={isValid ? "success" : "danger"} size="sm">
+                                            {isValid ? "Valid Coupon" : "Invalid Coupon"}
+                                        </Badge>
+                                        {discount !== undefined && (
+                                            <span className="text-sm font-bold text-slate-900 tabular-nums">
+                                                Discount: {formatMoney(discount as number | string)}
+                                            </span>
+                                        )}
+                                        {finalAmount !== undefined && (
+                                            <span className="text-xs text-slate-600 tabular-nums">
+                                                · Final: {formatMoney(finalAmount as number | string)}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        icon={Code2}
+                                        onClick={() => setShowRawTestJson((v) => !v)}
+                                        className="h-7 px-2 text-xs text-slate-600"
+                                    >
+                                        Raw JSON
+                                        <ChevronDown
+                                            size={13}
+                                            className={cn("ml-1 transition-transform", showRawTestJson && "rotate-180")}
+                                        />
+                                    </Button>
+                                </div>
+                                {errText && <p className="text-xs font-medium text-red-700">{errText}</p>}
+                                <AnimatePresence initial={false}>
+                                    {showRawTestJson && (
+                                        <motion.div
+                                            initial={{ height: 0, opacity: 0 }}
+                                            animate={{ height: "auto", opacity: 1 }}
+                                            exit={{ height: 0, opacity: 0 }}
+                                            transition={transition}
+                                            className="overflow-hidden"
+                                        >
+                                            <pre className="rounded-lg bg-slate-900 p-3 text-xs text-slate-100 overflow-auto">
+                                                {JSON.stringify(testResult, null, 2)}
+                                            </pre>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
+                        );
+                    })()}
                 </CardBody>
             </Card>
 
@@ -199,34 +270,62 @@ export default function FurnitureCouponsPage() {
                         <p className="py-10 text-center text-sm text-slate-400">No coupons found.</p>
                     ) : (
                         <div className="divide-y divide-slate-100">
-                            {coupons.map((c) => (
-                                <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
-                                    <div className="space-y-1">
-                                        <div className="flex items-center gap-2">
-                                            <span className="font-mono font-bold text-slate-800">{c.code}</span>
-                                            <Badge variant="primary" size="sm">
-                                                {c.type === "PERCENT" ? `${c.value}%` : formatMoney(c.value)}
-                                            </Badge>
-                                            <Badge variant={c.isActive !== false ? "success" : "default"} size="sm">
-                                                {c.isActive !== false ? "Active" : "Inactive"}
-                                            </Badge>
+                            {coupons.map((c) => {
+                                const isExpired = Boolean(c.endAt && new Date(c.endAt).getTime() < nowMs);
+                                const used = c.usedCount ?? 0;
+                                const limit = c.usageLimit ?? 0;
+                                const usagePct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+
+                                return (
+                                    <div key={c.id} className="flex flex-wrap items-center justify-between gap-4 py-3.5 text-sm">
+                                        <div className="space-y-1.5 min-w-0 flex-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-mono font-bold text-slate-800">{c.code}</span>
+                                                <Badge variant="primary" size="sm">
+                                                    {c.type === "PERCENT" ? `${c.value}%` : formatMoney(c.value)}
+                                                </Badge>
+                                                <Badge variant={c.isActive !== false ? "success" : "default"} size="sm">
+                                                    {c.isActive !== false ? "Active" : "Inactive"}
+                                                </Badge>
+                                                {isExpired && (
+                                                    <Badge variant="danger" size="sm">
+                                                        Expired
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-slate-500">
+                                                Min order: {formatMoney(c.minOrderAmount ?? 0)}
+                                                {c.maxDiscount ? ` · Max discount: ${formatMoney(c.maxDiscount)}` : ""}
+                                                {c.endAt ? ` · Ends: ${formatDateTime(c.endAt)}` : ""}
+                                            </p>
+                                            {limit > 0 && (
+                                                <div className="max-w-xs space-y-1 pt-0.5">
+                                                    <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+                                                        <span>Usage</span>
+                                                        <span className="font-semibold text-slate-700">
+                                                            {used} / {limit} ({usagePct}%)
+                                                        </span>
+                                                    </div>
+                                                    <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                                                        <div
+                                                            className="h-full rounded-full bg-[#3525CD] transition-all"
+                                                            style={{ width: `${usagePct}%` }}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
-                                        <p className="text-xs text-slate-500">
-                                            Min order: {formatMoney(c.minOrderAmount ?? 0)}
-                                            {c.maxDiscount ? ` · Max discount: ${formatMoney(c.maxDiscount)}` : ""}
-                                            {c.endAt ? ` · Ends: ${formatDateTime(c.endAt)}` : ""}
-                                        </p>
+                                        <div className="flex gap-1 shrink-0">
+                                            <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
+                                                <Edit2 size={14} />
+                                            </Button>
+                                            <Button variant="ghost" size="sm" className="text-red-500 hover:bg-red-50" onClick={() => setDeleting(c)}>
+                                                <Trash2 size={14} />
+                                            </Button>
+                                        </div>
                                     </div>
-                                    <div className="flex gap-1">
-                                        <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
-                                            <Edit2 size={14} />
-                                        </Button>
-                                        <Button variant="ghost" size="sm" className="text-red-500 hover:bg-red-50" onClick={() => setDeleting(c)}>
-                                            <Trash2 size={14} />
-                                        </Button>
-                                    </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </CardBody>
@@ -268,15 +367,14 @@ export default function FurnitureCouponsPage() {
                     <Input label="Start At" type="datetime-local" value={form.startAt} onChange={(e) => setForm((f) => ({ ...f, startAt: e.target.value }))} fullWidth />
                     <Input label="End At" type="datetime-local" value={form.endAt} onChange={(e) => setForm((f) => ({ ...f, endAt: e.target.value }))} fullWidth />
                     {editing && (
-                        <label className="flex items-center gap-2 text-sm text-slate-700 col-span-2 cursor-pointer">
-                            <input
-                                type="checkbox"
+                        <div className="col-span-2 pt-1">
+                            <Toggle
+                                label="Active"
+                                description="Allow customers to apply this coupon"
                                 checked={form.isActive}
-                                onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))}
-                                className="h-4 w-4 accent-indigo-600"
+                                onChange={(checked) => setForm((f) => ({ ...f, isActive: checked }))}
                             />
-                            Active
-                        </label>
+                        </div>
                     )}
                 </div>
             </Modal>

@@ -1,14 +1,23 @@
 "use client";
 
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, CheckCircle2, Flame, Loader2, Trophy } from "lucide-react";
+import { motion } from "framer-motion";
+import { spring } from "@/motion/transitions";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Badge, Button, Card, CardBody } from "@/components/ui";
 import { checkinApi } from "@/lib/api/checkin.api";
 import { projectQueryKey } from "@/lib/query-keys";
 import { toast } from "@/lib/toast";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+
+function toDateKey(input: string | Date): string {
+    const d = typeof input === "string" ? new Date(input) : input;
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toISOString().slice(0, 10);
+}
 
 export default function CheckinPage() {
     const queryClient = useQueryClient();
@@ -43,8 +52,32 @@ export default function CheckinPage() {
 
     const status = statusQuery.data;
     const stats = statsQuery.data;
-    const history = historyQuery.data || [];
+    const history = useMemo(() => historyQuery.data || [], [historyQuery.data]);
     const checkedIn = Boolean(status?.checkedInToday ?? status?.hasCheckedInToday);
+    const currentStreak = stats?.currentStreak ?? status?.streak ?? 0;
+
+    const recent14Days = useMemo(() => {
+        const checkedDates = new Set(
+            history.map((item) => toDateKey(item.checkinDate || item.created_at || "")).filter(Boolean),
+        );
+        if (checkedIn) {
+            checkedDates.add(toDateKey(new Date()));
+        }
+        const days: Array<{ key: string; label: string; checked: boolean; isToday: boolean }> = [];
+        const today = new Date();
+        for (let i = 13; i >= 0; i--) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - i);
+            const key = toDateKey(d);
+            days.push({
+                key,
+                label: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+                checked: checkedDates.has(key),
+                isToday: i === 0,
+            });
+        }
+        return days;
+    }, [history, checkedIn]);
 
     return (
         <PageWrapper className="space-y-6">
@@ -57,14 +90,19 @@ export default function CheckinPage() {
                     { label: "Daily Check-in" },
                 ]}
                 actions={
-                    <Button
-                        icon={CheckCircle2}
-                        disabled={checkedIn || statusQuery.isLoading}
-                        isLoading={checkinMutation.isPending}
-                        onClick={() => checkinMutation.mutate()}
+                    <motion.div
+                        animate={checkedIn ? { scale: [1, 1.05, 1] } : { scale: 1 }}
+                        transition={spring}
                     >
-                        {checkedIn ? "Checked In Today" : "Check In Now"}
-                    </Button>
+                        <Button
+                            icon={CheckCircle2}
+                            disabled={checkedIn || statusQuery.isLoading}
+                            isLoading={checkinMutation.isPending}
+                            onClick={() => checkinMutation.mutate()}
+                        >
+                            {checkedIn ? "Checked In Today" : "Check In Now"}
+                        </Button>
+                    </motion.div>
                 }
             />
 
@@ -87,11 +125,24 @@ export default function CheckinPage() {
                     <CardBody className="flex items-center justify-between">
                         <div>
                             <p className="text-xs font-medium uppercase text-slate-400">Current Streak</p>
-                            <p className="mt-1 text-2xl font-bold text-slate-800">
-                                {stats?.currentStreak ?? status?.streak ?? 0} days
+                            <p className="mt-1 text-2xl font-bold text-slate-800 tabular-nums">
+                                {currentStreak} days
                             </p>
                         </div>
-                        <Flame className="w-8 h-8 text-amber-500" />
+                        <motion.div
+                            animate={
+                                currentStreak > 0
+                                    ? { scale: [1, 1.15, 1], rotate: [0, -6, 6, 0] }
+                                    : { scale: 1 }
+                            }
+                            transition={{ ...spring, repeat: currentStreak > 0 ? 1 : 0 }}
+                            className={cn(
+                                "p-2.5 rounded-xl",
+                                currentStreak > 0 ? "bg-amber-50 text-amber-500" : "bg-slate-100 text-slate-400",
+                            )}
+                        >
+                            <Flame className="w-7 h-7" />
+                        </motion.div>
                     </CardBody>
                 </Card>
 
@@ -99,14 +150,50 @@ export default function CheckinPage() {
                     <CardBody className="flex items-center justify-between">
                         <div>
                             <p className="text-xs font-medium uppercase text-slate-400">Total Check-ins</p>
-                            <p className="mt-1 text-2xl font-bold text-slate-800">
+                            <p className="mt-1 text-2xl font-bold text-slate-800 tabular-nums">
                                 {stats?.totalCheckins ?? history.length}
                             </p>
                         </div>
-                        <Trophy className="w-8 h-8 text-indigo-600" />
+                        <div className="p-2.5 rounded-xl bg-[#3525CD]/10 text-[#3525CD]">
+                            <Trophy className="w-7 h-7" />
+                        </div>
                     </CardBody>
                 </Card>
             </div>
+
+            <Card>
+                <CardBody className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-semibold text-slate-800">Last 14 Days Activity</h2>
+                        <span className="text-xs text-slate-400 tabular-nums">
+                            {recent14Days.filter((d) => d.checked).length} / 14 days
+                        </span>
+                    </div>
+                    <div className="grid grid-cols-7 sm:grid-cols-14 gap-2">
+                        {recent14Days.map((day) => (
+                            <div
+                                key={day.key}
+                                title={`${day.label}: ${day.checked ? "Checked in" : "Missed"}`}
+                                className={cn(
+                                    "flex flex-col items-center justify-center rounded-lg border py-2 px-1 text-[10px] font-semibold transition-colors tabular-nums",
+                                    day.checked
+                                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                        : "border-slate-200 bg-slate-50 text-slate-400",
+                                    day.isToday && "ring-2 ring-[#3525CD]/25",
+                                )}
+                            >
+                                <span
+                                    className={cn(
+                                        "h-2.5 w-2.5 rounded-full mb-1",
+                                        day.checked ? "bg-emerald-500" : "bg-slate-300",
+                                    )}
+                                />
+                                <span>{day.key.slice(8)}</span>
+                            </div>
+                        ))}
+                    </div>
+                </CardBody>
+            </Card>
 
             <Card>
                 <CardBody className="space-y-4">
@@ -121,7 +208,7 @@ export default function CheckinPage() {
                         <div className="divide-y divide-slate-100">
                             {history.map((item) => (
                                 <div key={item.id} className="flex items-center justify-between py-3 text-sm">
-                                    <span className="font-medium text-slate-700">
+                                    <span className="font-medium text-slate-700 tabular-nums">
                                         {formatDate(item.checkinDate || item.created_at || "")}
                                     </span>
                                     <Badge variant="success" size="sm">
@@ -136,4 +223,3 @@ export default function CheckinPage() {
         </PageWrapper>
     );
 }
-

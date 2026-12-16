@@ -7,6 +7,7 @@ export { Avatar } from "./Avatar";
 export { Select } from "./Select";
 export * from "./RichTextEditor";
 export { Modal } from "./Modal";
+export { Drawer } from "./Drawer";
 export { Dropdown } from "./Dropdown";
 export { Table, Pagination, type TableColumn } from "./Table";
 export { Skeleton } from "./Skeleton";

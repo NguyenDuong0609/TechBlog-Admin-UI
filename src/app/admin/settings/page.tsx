@@ -1,26 +1,38 @@
 "use client";
 
-
+import Link from "next/link";
 import { projectQueryKey } from "@/lib/query-keys";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
+import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Card, CardBody, Button, Input, Badge, Modal, Toggle } from "@/components/ui";
-import { Settings, Save, Plus, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Settings, Save, Plus, Loader2, CheckCircle2, AlertCircle, Search, ArrowLeft, RefreshCw } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { fadeInUp } from "@/motion/variants";
+import { cn } from "@/lib/utils";
 import { settingsApi } from "@/lib/api/settings.api";
+import { useAuthStore } from "@/store/auth.store";
 import { toast } from "@/lib/toast";
 import type { SettingItem } from "@/types/api";
 
+const EMPTY_SETTINGS: SettingItem[] = [];
+
 export default function SettingsPage() {
     const queryClient = useQueryClient();
-    const { data: settings = [], isLoading, error } = useQuery<SettingItem[]>({
+    const projectId = useAuthStore((s) => s.projectId);
+    const homeHref = projectId === "furniture" ? "/admin/products" : "/admin/dashboard";
+    const { data, isLoading, error, refetch } = useQuery<SettingItem[]>({
         queryKey: projectQueryKey(["settings"]),
         queryFn: async () => (await settingsApi.getAll()).data || [],
     });
+    const settings = data ?? EMPTY_SETTINGS;
 
     const [editingMap, setEditingMap] = useState<Record<string, string>>({});
     const [savingKey, setSavingKey] = useState<string | null>(null);
     const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [visibilityFilter, setVisibilityFilter] = useState<"all" | "public" | "private">("all");
 
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [newSetting, setNewSetting] = useState({
@@ -31,12 +43,29 @@ export default function SettingsPage() {
     });
 
     useEffect(() => {
+        if (!data) return;
         const next: Record<string, string> = {};
-        settings.forEach((s) => {
-            next[s.key] = typeof s.value === "string" ? s.value : JSON.stringify(s.value);
+        data.forEach((s) => {
+            if (typeof s.value === "string") {
+                next[s.key] = s.value;
+            } else if (typeof s.value === "object" && s.value !== null) {
+                next[s.key] = JSON.stringify(s.value, null, 2);
+            } else {
+                next[s.key] = String(s.value ?? "");
+            }
         });
-        setEditingMap(next);
-    }, [settings]);
+        setEditingMap((prev) => {
+            const prevKeys = Object.keys(prev);
+            const nextKeys = Object.keys(next);
+            if (
+                prevKeys.length === nextKeys.length &&
+                nextKeys.every((k) => prev[k] === next[k])
+            ) {
+                return prev;
+            }
+            return next;
+        });
+    }, [data]);
 
     const parseValue = (raw: string): unknown => {
         try {
@@ -46,12 +75,29 @@ export default function SettingsPage() {
         }
     };
 
-    const handleSaveSetting = async (item: SettingItem) => {
+    const filteredSettings = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return settings.filter((item) => {
+            if (visibilityFilter === "public" && !item.isPublic) return false;
+            if (visibilityFilter === "private" && item.isPublic) return false;
+            if (!q) return true;
+            return (
+                item.key.toLowerCase().includes(q) ||
+                (item.description ?? "").toLowerCase().includes(q)
+            );
+        });
+    }, [settings, searchQuery, visibilityFilter]);
+
+    const handleSaveSetting = async (item: SettingItem, overrideValue?: unknown) => {
         setSavingKey(item.key);
         setFeedback(null);
         try {
+            const val =
+                overrideValue !== undefined
+                    ? overrideValue
+                    : parseValue(editingMap[item.key] ?? "");
             await settingsApi.upsert(item.key, {
-                value: parseValue(editingMap[item.key] ?? ""),
+                value: val,
                 description: item.description,
                 isPublic: item.isPublic,
             });
@@ -60,10 +106,7 @@ export default function SettingsPage() {
             toast.success(`Saved setting "${item.key}"`);
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : "Failed to save setting";
-            setFeedback({
-                type: "error",
-                text: msg,
-            });
+            setFeedback({ type: "error", text: msg });
             toast.error(msg);
         } finally {
             setSavingKey(null);
@@ -87,10 +130,7 @@ export default function SettingsPage() {
             toast.success("Setting saved");
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : "Failed to create setting";
-            setFeedback({
-                type: "error",
-                text: msg,
-            });
+            setFeedback({ type: "error", text: msg });
             toast.error(msg);
         } finally {
             setSavingKey(null);
@@ -106,21 +146,63 @@ export default function SettingsPage() {
     }
 
     if (error) {
+        const errorMessage = (error as Error).message || "Failed to load settings";
+        const isUnsupportedEndpoint =
+            errorMessage.includes("Cannot GET") || errorMessage.includes("404");
         return (
-            <div className="p-6 bg-red-50 text-red-600 rounded-xl border border-red-100">
-                Error loading settings: {(error as Error).message}
-            </div>
+            <PageWrapper className="space-y-6">
+                <PageHeader
+                    title="Settings"
+                    description="Manage application settings stored in the backend"
+                    icon={Settings}
+                    breadcrumbs={[
+                        { label: "Admin", href: homeHref },
+                        { label: "Settings" },
+                    ]}
+                />
+                <Card>
+                    <CardBody className="flex flex-col items-center justify-center py-14 text-center space-y-4">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 border border-amber-200/70">
+                            <AlertCircle className="h-6 w-6" />
+                        </div>
+                        <div className="space-y-1 max-w-md">
+                            <h3 className="text-base font-bold text-slate-900">
+                                {isUnsupportedEndpoint
+                                    ? "Settings module is not available for this site"
+                                    : "Unable to load settings"}
+                            </h3>
+                            <p className="text-sm text-slate-500">
+                                {isUnsupportedEndpoint
+                                    ? "The current backend does not expose the /settings endpoint."
+                                    : errorMessage}
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2.5 pt-1">
+                            <Link href={homeHref}>
+                                <Button variant="outline" icon={ArrowLeft}>
+                                    Back to {projectId === "furniture" ? "Products" : "Dashboard"}
+                                </Button>
+                            </Link>
+                            {!isUnsupportedEndpoint && (
+                                <Button icon={RefreshCw} onClick={() => refetch()}>
+                                    Retry
+                                </Button>
+                            )}
+                        </div>
+                    </CardBody>
+                </Card>
+            </PageWrapper>
         );
     }
 
     return (
-        <div className="space-y-6">
+        <PageWrapper className="space-y-6">
             <PageHeader
                 title="Settings"
                 description="Manage application settings stored in the backend"
                 icon={Settings}
                 breadcrumbs={[
-                    { label: "Admin", href: "/admin/dashboard" },
+                    { label: "Admin", href: homeHref },
                     { label: "Settings" },
                 ]}
                 actions={
@@ -130,62 +212,141 @@ export default function SettingsPage() {
                 }
             />
 
-            {feedback && (
-                <div
-                    className={`flex items-center gap-2 p-3 rounded-xl text-xs font-medium border ${
-                        feedback.type === "success"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : "bg-red-50 text-red-700 border-red-200"
-                    }`}
-                >
-                    {feedback.type === "success" ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-                    <span>{feedback.text}</span>
-                </div>
-            )}
+            <Card>
+                <CardBody className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="sm:max-w-md w-full">
+                        <Input
+                            placeholder="Search by key or description..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            leftIcon={Search}
+                            fullWidth
+                        />
+                    </div>
+                    <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 self-start sm:self-auto">
+                        {([
+                            { key: "all", label: "Tất cả" },
+                            { key: "public", label: "Public" },
+                            { key: "private", label: "Private" },
+                        ] as const).map((tab) => (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setVisibilityFilter(tab.key)}
+                                className={cn(
+                                    "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all",
+                                    visibilityFilter === tab.key
+                                        ? "bg-white text-indigo-600 shadow-2xs"
+                                        : "text-slate-600 hover:text-slate-900",
+                                )}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+                </CardBody>
+            </Card>
+
+            <AnimatePresence>
+                {feedback && (
+                    <motion.div
+                        variants={fadeInUp}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        className={`flex items-center gap-2 p-3 rounded-xl text-xs font-medium border ${
+                            feedback.type === "success"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-red-50 text-red-700 border-red-200"
+                        }`}
+                    >
+                        {feedback.type === "success" ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+                        <span>{feedback.text}</span>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             <div className="grid grid-cols-1 gap-4">
-                {settings.map((item) => (
-                    <Card key={item.key}>
-                        <CardBody className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                            <div className="min-w-0 flex-1 space-y-1">
-                                <div className="flex items-center gap-2">
-                                    <span className="font-mono text-sm font-bold text-slate-800">
-                                        {item.key}
-                                    </span>
-                                    <Badge variant={item.isPublic ? "success" : "default"} size="sm">
-                                        {item.isPublic ? "Public" : "Admin Only"}
-                                    </Badge>
+                {filteredSettings.map((item) => {
+                    const rawVal = editingMap[item.key] ?? "";
+                    const isBool = typeof item.value === "boolean" || rawVal === "true" || rawVal === "false";
+                    const isJsonObject =
+                        (typeof item.value === "object" && item.value !== null) ||
+                        (rawVal.trim().startsWith("{") || rawVal.trim().startsWith("["));
+
+                    return (
+                        <Card key={item.key}>
+                            <CardBody className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                                <div className="min-w-0 flex-1 space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-mono text-sm font-bold text-slate-800">
+                                            {item.key}
+                                        </span>
+                                        <Badge variant={item.isPublic ? "success" : "default"} size="sm">
+                                            {item.isPublic ? "Public" : "Private"}
+                                        </Badge>
+                                    </div>
+                                    {item.description && (
+                                        <p className="text-xs text-slate-500">{item.description}</p>
+                                    )}
                                 </div>
-                                {item.description && (
-                                    <p className="text-xs text-slate-500">{item.description}</p>
-                                )}
-                            </div>
-                            <div className="flex items-center gap-3 md:w-1/2">
-                                <Input
-                                    value={editingMap[item.key] ?? ""}
-                                    onChange={(e) =>
-                                        setEditingMap((prev) => ({
-                                            ...prev,
-                                            [item.key]: e.target.value,
-                                        }))
-                                    }
-                                    fullWidth
-                                />
-                                <Button
-                                    icon={Save}
-                                    isLoading={savingKey === item.key}
-                                    onClick={() => handleSaveSetting(item)}
-                                >
-                                    Save
-                                </Button>
-                            </div>
-                        </CardBody>
-                    </Card>
-                ))}
-                {settings.length === 0 && (
+                                <div className="flex items-start gap-3 md:w-1/2">
+                                    {isBool ? (
+                                        <div className="flex-1 flex items-center justify-end md:justify-start py-1">
+                                            <Toggle
+                                                label={rawVal === "true" ? "Enabled" : "Disabled"}
+                                                checked={rawVal === "true"}
+                                                onChange={(checked) => {
+                                                    const nextStr = String(checked);
+                                                    setEditingMap((prev) => ({
+                                                        ...prev,
+                                                        [item.key]: nextStr,
+                                                    }));
+                                                }}
+                                            />
+                                        </div>
+                                    ) : isJsonObject ? (
+                                        <textarea
+                                            rows={3}
+                                            value={rawVal}
+                                            onChange={(e) =>
+                                                setEditingMap((prev) => ({
+                                                    ...prev,
+                                                    [item.key]: e.target.value,
+                                                }))
+                                            }
+                                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                        />
+                                    ) : (
+                                        <Input
+                                            value={rawVal}
+                                            onChange={(e) =>
+                                                setEditingMap((prev) => ({
+                                                    ...prev,
+                                                    [item.key]: e.target.value,
+                                                }))
+                                            }
+                                            fullWidth
+                                        />
+                                    )}
+                                    <Button
+                                        icon={Save}
+                                        isLoading={savingKey === item.key}
+                                        onClick={() => handleSaveSetting(item)}
+                                    >
+                                        Save
+                                    </Button>
+                                </div>
+                            </CardBody>
+                        </Card>
+                    );
+                })}
+                {filteredSettings.length === 0 && (
                     <Card>
                         <CardBody className="text-center py-12 text-slate-400">
-                            No settings found. Click "Add Setting" to create one.
+                            {settings.length === 0
+                                ? 'No settings found. Click "Add Setting" to create one.'
+                                : "No settings match your current search or filter."}
                         </CardBody>
                     </Card>
                 )}
@@ -242,6 +403,6 @@ export default function SettingsPage() {
                     />
                 </div>
             </Modal>
-        </div>
+        </PageWrapper>
     );
 }

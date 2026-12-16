@@ -1,14 +1,17 @@
 "use client";
 
-
 import { projectQueryKey } from "@/lib/query-keys";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Card, CardHeader, CardBody, Badge } from "@/components/ui";
+import { Card, CardHeader, CardBody, Badge, Skeleton } from "@/components/ui";
 import { cn, formatNumber } from "@/lib/utils";
-import { BarChart3, Eye, MessageSquare, Heart, FileText, Loader2 } from "lucide-react";
+import { BarChart3, Eye, MessageSquare, Heart, FileText, ArrowUpRight } from "lucide-react";
+import { motion } from "framer-motion";
+import { containerVariants, fadeInUp } from "@/motion/variants";
+import { transition } from "@/motion/transitions";
 import {
     ResponsiveContainer,
     BarChart,
@@ -54,9 +57,32 @@ export default function AnalyticsPage() {
 
     if (statsLoading || postsLoading) {
         return (
-            <div className="flex bg-white h-96 items-center justify-center rounded-xl shadow-sm border border-slate-100">
-                <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
-            </div>
+            <PageWrapper className="space-y-6">
+                <PageHeader
+                    title="Analytics"
+                    description="Real-time engagement and view metrics from your posts"
+                    icon={BarChart3}
+                    breadcrumbs={[
+                        { label: "Admin", href: "/admin/dashboard" },
+                        { label: "Analytics" },
+                    ]}
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                        <Card key={i}>
+                            <CardBody className="space-y-3">
+                                <Skeleton className="h-3 w-24" />
+                                <Skeleton className="h-8 w-20" />
+                            </CardBody>
+                        </Card>
+                    ))}
+                </div>
+                <Card>
+                    <CardBody>
+                        <Skeleton className="h-80 w-full rounded-xl" />
+                    </CardBody>
+                </Card>
+            </PageWrapper>
         );
     }
 
@@ -72,48 +98,65 @@ export default function AnalyticsPage() {
                 ]}
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <motion.div
+                variants={containerVariants}
+                initial="initial"
+                animate="animate"
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            >
                 {[
                     { label: "Total Posts", value: stats?.totalPosts ?? posts.length, icon: FileText },
                     { label: "Total Views", value: stats?.totalViews ?? 0, icon: Eye },
                     { label: "Total Comments", value: stats?.totalComments ?? 0, icon: MessageSquare },
                     { label: "Total Reactions", value: stats?.totalReactions ?? 0, icon: Heart },
                 ].map((item) => (
-                    <Card key={item.label}>
-                        <CardBody className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                                    {item.label}
-                                </p>
-                                <p className="text-2xl font-black text-slate-900 mt-1">
-                                    {formatNumber(item.value)}
-                                </p>
-                            </div>
-                            <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600">
-                                <item.icon size={20} />
-                            </div>
-                        </CardBody>
-                    </Card>
+                    <motion.div key={item.label} variants={fadeInUp}>
+                        <Card className="border-slate-200/80 shadow-2xs">
+                            <CardBody className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                                        {item.label}
+                                    </p>
+                                    <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
+                                        {formatNumber(item.value)}
+                                    </p>
+                                </div>
+                                <div className="p-2.5 rounded-xl bg-[#3525CD]/10 text-[#3525CD]">
+                                    <item.icon size={20} />
+                                </div>
+                            </CardBody>
+                        </Card>
+                    </motion.div>
                 ))}
-            </div>
+            </motion.div>
 
             <Card>
                 <CardHeader title="Top 10 Posts Performance" subtitle="Views, reactions, and comments" />
                 <CardBody>
-                    <div className="h-80 w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={chartData}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                                <YAxis tick={{ fontSize: 11 }} />
-                                <Tooltip />
-                                <Legend />
-                                <Bar dataKey="views" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-                                <Bar dataKey="reactions" fill="#10b981" radius={[4, 4, 0, 0]} />
-                                <Bar dataKey="comments" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
+                    {chartData.length === 0 ? (
+                        <div className="flex h-64 flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
+                            <BarChart3 size={28} className="text-slate-300 mb-2" />
+                            <p className="text-sm font-semibold text-slate-700">No analytics data yet</p>
+                            <p className="text-xs text-slate-400 mt-1">
+                                Publish posts to start tracking views, reactions, and comments.
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="h-80 w-full tabular-nums">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={chartData}>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b" }} />
+                                    <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
+                                    <Tooltip />
+                                    <Legend />
+                                    <Bar dataKey="views" name="Views" fill="#3525CD" radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="reactions" name="Reactions" fill="#10b981" radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="comments" name="Comments" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    )}
                 </CardBody>
             </Card>
 
@@ -121,44 +164,61 @@ export default function AnalyticsPage() {
                 <CardHeader
                     title="Post Leaderboard"
                     action={
-                        <div className="flex gap-2">
+                        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
                             {(["views", "reactions", "comments"] as const).map((key) => (
                                 <button
                                     key={key}
+                                    type="button"
                                     onClick={() => setSortBy(key)}
                                     className={cn(
-                                        "px-3 py-1 rounded-lg text-xs font-semibold capitalize",
-                                        sortBy === key
-                                            ? "bg-slate-900 text-white"
-                                            : "bg-slate-100 text-slate-600"
+                                        "relative px-3 py-1 rounded-lg text-xs font-bold capitalize transition-colors",
+                                        sortBy === key ? "text-white" : "text-slate-600 hover:text-slate-900",
                                     )}
                                 >
-                                    {key}
+                                    {sortBy === key && (
+                                        <motion.span
+                                            layoutId="analytics-sort-tab"
+                                            className="absolute inset-0 rounded-lg bg-[#3525CD]"
+                                            transition={transition}
+                                        />
+                                    )}
+                                    <span className="relative z-10">{key}</span>
                                 </button>
                             ))}
                         </div>
                     }
                 />
                 <CardBody className="divide-y divide-slate-100">
-                    {sortedPosts.slice(0, 15).map((post, idx) => (
-                        <div key={post.id} className="py-3 flex items-center justify-between gap-4">
-                            <div className="flex items-center gap-3 min-w-0">
-                                <span className="text-xs font-bold text-slate-400 w-6">#{idx + 1}</span>
-                                <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-slate-800 truncate">{post.title}</p>
-                                    <p className="text-xs text-slate-400">/{post.slug}</p>
+                    {sortedPosts.length === 0 ? (
+                        <p className="py-8 text-center text-sm text-slate-400">No posts available.</p>
+                    ) : (
+                        sortedPosts.slice(0, 15).map((post, idx) => (
+                            <Link
+                                key={post.id}
+                                href={`/admin/posts/${post.id}/edit`}
+                                className="py-3 px-2 -mx-2 rounded-lg flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors group"
+                            >
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <span className="text-xs font-bold text-slate-400 w-6 tabular-nums">#{idx + 1}</span>
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-semibold text-slate-800 group-hover:text-[#3525CD] transition-colors truncate flex items-center gap-1">
+                                            <span className="truncate">{post.title}</span>
+                                            <ArrowUpRight size={13} className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                                        </p>
+                                        <p className="text-xs text-slate-400 font-mono truncate">/{post.slug}</p>
+                                    </div>
                                 </div>
-                            </div>
-                            <div className="flex items-center gap-4 text-xs font-semibold text-slate-600 shrink-0">
-                                <Badge variant={post.status === "PUBLISHED" ? "success" : "warning"} size="sm">
-                                    {post.status}
-                                </Badge>
-                                <span>{formatNumber(post.viewCount || 0)} views</span>
-                                <span>{formatNumber(post.reactionCount || 0)} reactions</span>
-                                <span>{formatNumber(post.commentCount || 0)} comments</span>
-                            </div>
-                        </div>
-                    ))}
+                                <div className="flex items-center gap-4 text-xs font-semibold text-slate-600 shrink-0 tabular-nums">
+                                    <Badge variant={post.status === "PUBLISHED" ? "success" : "warning"} size="sm">
+                                        {post.status}
+                                    </Badge>
+                                    <span className="hidden sm:inline">{formatNumber(post.viewCount || 0)} views</span>
+                                    <span className="hidden md:inline">{formatNumber(post.reactionCount || 0)} reactions</span>
+                                    <span className="hidden md:inline">{formatNumber(post.commentCount || 0)} comments</span>
+                                </div>
+                            </Link>
+                        ))
+                    )}
                 </CardBody>
             </Card>
         </PageWrapper>

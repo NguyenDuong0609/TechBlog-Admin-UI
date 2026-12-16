@@ -34,9 +34,9 @@ export const MODULE_CATALOG = {
     label: "Dashboard",
     group: "main",
     order: 0,
-    scope: "project",
-    owners: ["techblog"],
-    apiPrefixes: [["dashboard"], ["health"]],
+    scope: "shared",
+    defaultFor: ALL_PROJECTS,
+    apiPrefixes: [["dashboard"], ["health"], ["admin", "orders"]],
   },
   products: {
     label: "Products",
@@ -274,7 +274,7 @@ export const MODULE_CATALOG = {
     group: "platform",
     order: 3,
     scope: "shared",
-    defaultFor: ["techblog"],
+    defaultFor: ALL_PROJECTS,
     apiPrefixes: [["media"]],
   },
   checkin: {
@@ -307,7 +307,7 @@ export const MODULE_CATALOG = {
     group: "platform",
     order: 7,
     scope: "shared",
-    defaultFor: ["techblog"],
+    defaultFor: ALL_PROJECTS,
     contract: 1,
     apiPrefixes: [
       ["admin", "user-roles"],

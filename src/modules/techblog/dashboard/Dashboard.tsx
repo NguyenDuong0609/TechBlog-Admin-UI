@@ -7,9 +7,12 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common";
-import { Card, CardHeader, CardBody, Badge, Avatar, Table, type TableColumn } from "@/components/ui";
+import { Card, CardHeader, CardBody, Badge, Avatar, Button, Table, type TableColumn } from "@/components/ui";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
+import { toast } from "@/lib/toast";
+import { AnimatePresence, motion } from "framer-motion";
+import { fadeInUp } from "@/motion/variants";
 import {
     LayoutDashboard,
     FileText,
@@ -24,8 +27,10 @@ import {
     Clock,
     Plus,
     FolderOpen,
+    CheckCircle2,
+    Archive,
 } from "lucide-react";
-import { usePostList } from "@/modules/techblog/posts/hooks/usePosts";
+import { useApprovePost, useArchivePost, usePostList } from "@/modules/techblog/posts/hooks/usePosts";
 import { useUserList } from "@/modules/techblog/users/hooks/useUsers";
 import { dashboardApi } from "@/lib/api/dashboard.api";
 import { getUserFullName, getUserRoleName, type Post, type User } from "@/types/api";
@@ -249,6 +254,30 @@ const recentUsersColumns: TableColumn<User>[] = [
 
 export default function TechBlogDashboard() {
     const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d">("30d");
+    const [selectedPostIds, setSelectedPostIds] = useState<Array<string | number>>([]);
+    const [bulkActionLoading, setBulkActionLoading] = useState<"approve" | "archive" | null>(null);
+
+    const approvePostMutation = useApprovePost();
+    const archivePostMutation = useArchivePost();
+
+    const handleBulkPostAction = async (action: "approve" | "archive") => {
+        if (selectedPostIds.length === 0) return;
+        setBulkActionLoading(action);
+        try {
+            const mutation = action === "approve" ? approvePostMutation : archivePostMutation;
+            await Promise.all(selectedPostIds.map((id) => mutation.mutateAsync(String(id))));
+            toast.success(
+                action === "approve"
+                    ? `Approved ${selectedPostIds.length} post(s)`
+                    : `Archived ${selectedPostIds.length} post(s)`
+            );
+            setSelectedPostIds([]);
+        } catch {
+            // hook handles toast error
+        } finally {
+            setBulkActionLoading(null);
+        }
+    };
 
     const { data: stats, isLoading: isStatsLoading } = useQuery({
         queryKey: projectQueryKey(["dashboard", "stats"]),
@@ -428,11 +457,61 @@ export default function TechBlogDashboard() {
                                     }
                                 />
                             </div>
+                            <AnimatePresence>
+                                {selectedPostIds.length > 0 && (
+                                    <motion.div
+                                        variants={fadeInUp}
+                                        initial="initial"
+                                        animate="animate"
+                                        exit="exit"
+                                        className="mx-6 mt-3 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2"
+                                    >
+                                        <span className="text-xs font-bold text-indigo-900 tabular-nums">
+                                            {selectedPostIds.length} selected
+                                        </span>
+                                        <div className="flex items-center gap-1.5">
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                icon={CheckCircle2}
+                                                isLoading={bulkActionLoading === "approve"}
+                                                disabled={bulkActionLoading !== null}
+                                                onClick={() => handleBulkPostAction("approve")}
+                                                className="h-7 px-2.5 text-xs bg-white"
+                                            >
+                                                Approve
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                icon={Archive}
+                                                isLoading={bulkActionLoading === "archive"}
+                                                disabled={bulkActionLoading !== null}
+                                                onClick={() => handleBulkPostAction("archive")}
+                                                className="h-7 px-2.5 text-xs bg-white"
+                                            >
+                                                Archive
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() => setSelectedPostIds([])}
+                                                className="h-7 px-2 text-xs text-slate-500"
+                                            >
+                                                Clear
+                                            </Button>
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
                             <div className="overflow-x-auto">
                                 <Table
                                     columns={recentPostsColumns}
                                     data={posts.slice(0, 5)}
                                     keyExtractor={(post) => post.id}
+                                    selectable
+                                    selectedKeys={selectedPostIds}
+                                    onSelectionChange={setSelectedPostIds}
                                     compact
                                     emptyMessage="No posts found"
                                 />

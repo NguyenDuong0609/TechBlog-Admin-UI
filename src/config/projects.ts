@@ -31,7 +31,7 @@ export const PROJECTS = {
   furniture: {
     id: "furniture",
     name: "Furniture",
-    home: "/admin/products",
+    home: "/admin/dashboard",
     modules: getDefaultProjectModules("furniture"),
     apiPrefix: "/api/v1",
   },

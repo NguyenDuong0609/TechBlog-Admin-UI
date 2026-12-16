@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader, CardFooter, Button, Input } from "@/components/ui";
-import { User, Mail, Lock, AlertCircle } from "lucide-react";
+import { User, Mail, Lock, AlertCircle, Eye, EyeOff, Check, Circle } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { scaleIn } from "@/motion/variants";
+import { SiteSelectorCards } from "@/components/auth/SiteSelectorCards";
+import { cn } from "@/lib/utils";
 import { authApi } from "@/lib/api/auth.api";
 import { projectSessionApi } from "@/lib/api/project-session.api";
 import { useAuthStore } from "@/store/auth.store";
@@ -22,6 +26,7 @@ export default function SignUpForm({ projects }: SignUpFormProps) {
     const [projectId, setProjectId] = useState<ProjectId>(projects[0]?.id ?? "techblog");
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [showPassword, setShowPassword] = useState(false);
     const [formData, setFormData] = useState({
         first_name: "",
         last_name: "",
@@ -29,6 +34,16 @@ export default function SignUpForm({ projects }: SignUpFormProps) {
         password: "",
         agreeTerms: false,
     });
+
+    const passwordCriteria = useMemo(() => {
+        const pwd = formData.password;
+        return [
+            { label: "At least 8 characters", met: pwd.length >= 8 },
+            { label: "Uppercase & lowercase letters", met: /[a-z]/.test(pwd) && /[A-Z]/.test(pwd) },
+            { label: "At least one number", met: /\d/.test(pwd) },
+            { label: "At least one special character", met: /[^A-Za-z0-9]/.test(pwd) },
+        ];
+    }, [formData.password]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value, type, checked } = e.target;
@@ -76,29 +91,31 @@ export default function SignUpForm({ projects }: SignUpFormProps) {
             />
             <CardBody className="px-6 sm:px-8 pb-8">
                 <form onSubmit={handleSubmit} className="space-y-5">
-                    {error && (
-                        <div className="flex items-center gap-2.5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
-                            <AlertCircle size={16} className="shrink-0" />
-                            <span>{error}</span>
-                        </div>
-                    )}
-                    <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
-                        Project
-                        <select
-                            value={projectId}
-                            onChange={(event) => {
-                                const project = projects.find(({ id }) => id === event.target.value);
-                                if (project) setProjectId(project.id);
-                            }}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                        >
-                            {projects.map((project) => (
-                                <option key={project.id} value={project.id}>
-                                    {project.name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                    <AnimatePresence mode="wait">
+                        {error && (
+                            <motion.div
+                                key="signup-error"
+                                variants={scaleIn}
+                                initial="initial"
+                                animate="animate"
+                                exit="exit"
+                                className="flex items-center gap-2.5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"
+                            >
+                                <AlertCircle size={16} className="shrink-0" />
+                                <span>{error}</span>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    <SiteSelectorCards
+                        projects={projects}
+                        value={projectId}
+                        onChange={(nextId) => {
+                            setProjectId(nextId);
+                            if (error) setError(null);
+                        }}
+                        label="Site"
+                    />
 
                     <div className="grid grid-cols-2 gap-3">
                         <Input
@@ -125,25 +142,46 @@ export default function SignUpForm({ projects }: SignUpFormProps) {
                         label="Email address"
                         name="email"
                         type="email"
-                        placeholder="developer@example.com"
+                        placeholder={projectId === "furniture" ? "admin@furniture.com" : "developer@example.com"}
                         value={formData.email}
                         onChange={handleChange}
                         leftIcon={Mail}
                         fullWidth
                         required
                     />
-                    <Input
-                        label="Password"
-                        name="password"
-                        type="password"
-                        placeholder="••••••••"
-                        value={formData.password}
-                        onChange={handleChange}
-                        leftIcon={Lock}
-                        fullWidth
-                        required
-                        helperText="(Min 8 chars, upper, lower, number & symbol)"
-                    />
+                    <div className="space-y-2.5">
+                        <Input
+                            label="Password"
+                            name="password"
+                            type={showPassword ? "text" : "password"}
+                            placeholder="••••••••"
+                            value={formData.password}
+                            onChange={handleChange}
+                            leftIcon={Lock}
+                            rightIcon={showPassword ? EyeOff : Eye}
+                            onRightIconClick={() => setShowPassword((prev) => !prev)}
+                            fullWidth
+                            required
+                        />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-xl bg-slate-50 border border-slate-200/70 p-2.5">
+                            {passwordCriteria.map((criterion) => (
+                                <div
+                                    key={criterion.label}
+                                    className={cn(
+                                        "flex items-center gap-1.5 text-[11px] font-medium transition-colors",
+                                        criterion.met ? "text-emerald-700" : "text-slate-500",
+                                    )}
+                                >
+                                    {criterion.met ? (
+                                        <Check size={12} className="text-emerald-600 shrink-0" />
+                                    ) : (
+                                        <Circle size={12} className="text-slate-300 shrink-0" />
+                                    )}
+                                    <span>{criterion.label}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
 
                     <div className="flex items-start gap-3 mt-4">
                         <input

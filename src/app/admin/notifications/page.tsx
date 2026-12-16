@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Check, CheckCheck, Sliders, Trash2 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { listItem } from "@/motion/variants";
+import { cn } from "@/lib/utils";
 import { notificationsApi, type NotificationPreference } from "@/modules/techblog/notifications/api";
 import { furnitureApi } from "@/modules/furniture/api";
 import { useAuthStore } from "@/store/auth.store";
@@ -28,6 +31,7 @@ export default function NotificationsPage() {
     const projectId = useAuthStore((s) => s.projectId);
     const isFurniture = projectId === "furniture";
     const [activeTab, setActiveTab] = useState<"list" | "preferences">("list");
+    const [filterMode, setFilterMode] = useState<"all" | "unread">("all");
 
     const { data: notifications = [], isLoading, isError } = useQuery({
         queryKey: projectQueryKey(["notifications", "page"]),
@@ -109,6 +113,16 @@ export default function NotificationsPage() {
         }
     }
 
+    const unreadCount = useMemo(
+        () => notifications.filter((n) => !n.isRead).length,
+        [notifications],
+    );
+
+    const visibleNotifications = useMemo(
+        () => (filterMode === "unread" ? notifications.filter((n) => !n.isRead) : notifications),
+        [notifications, filterMode],
+    );
+
     return (
         <PageWrapper className="space-y-6">
             <PageHeader
@@ -120,7 +134,10 @@ export default function NotificationsPage() {
                     { label: "Notifications" },
                 ]}
                 actions={
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={unreadCount > 0 ? "primary" : "default"} className="tabular-nums">
+                            {unreadCount} chưa đọc
+                        </Badge>
                         {!isFurniture && (
                             <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
                                 <button
@@ -165,62 +182,99 @@ export default function NotificationsPage() {
 
             {activeTab === "list" ? (
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 bg-slate-50/50">
+                        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                            <button
+                                type="button"
+                                onClick={() => setFilterMode("all")}
+                                className={cn(
+                                    "px-3 py-1 text-xs font-semibold rounded-md transition",
+                                    filterMode === "all"
+                                        ? "bg-indigo-600 text-white"
+                                        : "text-slate-600 hover:bg-slate-50",
+                                )}
+                            >
+                                Tất cả ({notifications.length})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setFilterMode("unread")}
+                                className={cn(
+                                    "px-3 py-1 text-xs font-semibold rounded-md transition tabular-nums",
+                                    filterMode === "unread"
+                                        ? "bg-indigo-600 text-white"
+                                        : "text-slate-600 hover:bg-slate-50",
+                                )}
+                            >
+                                Chưa đọc ({unreadCount})
+                            </button>
+                        </div>
+                    </div>
                     {isLoading ? (
                         <p className="p-6 text-sm text-slate-500">Loading notifications...</p>
                     ) : isError ? (
                         <p className="p-6 text-sm text-red-600">Could not load notifications.</p>
-                    ) : notifications.length === 0 ? (
-                        <p className="p-6 text-sm text-slate-500">You are all caught up.</p>
+                    ) : visibleNotifications.length === 0 ? (
+                        <p className="p-6 text-sm text-slate-500">
+                            {filterMode === "unread" ? "Không có thông báo chưa đọc." : "You are all caught up."}
+                        </p>
                     ) : (
                         <ul className="divide-y divide-slate-100">
-                            {notifications.map((item) => (
-                                <li
-                                    key={item.id}
-                                    className={`flex items-start justify-between gap-4 px-5 py-4 ${
-                                        item.isRead ? "bg-white" : "bg-indigo-50/40"
-                                    }`}
-                                >
-                                    <div className="min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <p className="text-sm font-semibold text-slate-800">{item.title}</p>
+                            <AnimatePresence initial={false}>
+                                {visibleNotifications.map((item) => (
+                                    <motion.li
+                                        key={item.id}
+                                        layout
+                                        variants={listItem}
+                                        initial="initial"
+                                        animate="animate"
+                                        exit="exit"
+                                        className={`flex items-start justify-between gap-4 px-5 py-4 ${
+                                            item.isRead ? "bg-white" : "bg-indigo-50/40"
+                                        }`}
+                                    >
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <p className="text-sm font-semibold text-slate-800">{item.title}</p>
+                                                {!item.isRead && (
+                                                    <Badge variant="primary" size="sm">
+                                                        Unread
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            {item.message && (
+                                                <p className="mt-1 text-sm text-slate-500">{item.message}</p>
+                                            )}
+                                            <time className="mt-2 block text-xs text-slate-400">
+                                                {new Date(item.created_at).toLocaleString()}
+                                            </time>
+                                        </div>
+                                        <div className="flex items-center gap-1 shrink-0">
                                             {!item.isRead && (
-                                                <Badge variant="primary" size="sm">
-                                                    Unread
-                                                </Badge>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    title="Mark as read"
+                                                    onClick={() => markReadMutation.mutate(item.id)}
+                                                >
+                                                    <Check size={15} className="text-emerald-600" />
+                                                </Button>
+                                            )}
+                                            {!isFurniture && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    title="Delete notification"
+                                                    className="text-red-500 hover:bg-red-50"
+                                                    onClick={() => deleteMutation.mutate(item.id)}
+                                                >
+                                                    <Trash2 size={15} />
+                                                </Button>
                                             )}
                                         </div>
-                                        {item.message && (
-                                            <p className="mt-1 text-sm text-slate-500">{item.message}</p>
-                                        )}
-                                        <time className="mt-2 block text-xs text-slate-400">
-                                            {new Date(item.created_at).toLocaleString()}
-                                        </time>
-                                    </div>
-                                    <div className="flex items-center gap-1 shrink-0">
-                                        {!item.isRead && (
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                title="Mark as read"
-                                                onClick={() => markReadMutation.mutate(item.id)}
-                                            >
-                                                <Check size={15} className="text-emerald-600" />
-                                            </Button>
-                                        )}
-                                        {!isFurniture && (
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                title="Delete notification"
-                                                className="text-red-500 hover:bg-red-50"
-                                                onClick={() => deleteMutation.mutate(item.id)}
-                                            >
-                                                <Trash2 size={15} />
-                                            </Button>
-                                        )}
-                                    </div>
-                                </li>
-                            ))}
+                                    </motion.li>
+                                ))}
+                            </AnimatePresence>
                         </ul>
                     )}
                 </div>

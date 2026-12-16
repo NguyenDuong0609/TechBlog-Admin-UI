@@ -1,15 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Download, Image as ImageIcon, Loader2, Search, Trash2, Upload } from "lucide-react";
+import { Copy, Download, FileText, Image as ImageIcon, Loader2, Search, Trash2, Upload } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { scaleIn } from "@/motion/variants";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Badge, Button, Card, CardBody, Input } from "@/components/ui";
 import { mediaApi, type MediaRecord } from "@/lib/api/media.api";
 import { toast } from "@/lib/toast";
 
+function formatFileSize(bytes?: number): string {
+    if (!bytes || bytes <= 0) return "—";
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function isImageMedia(item: MediaRecord): boolean {
+    if (item.mimetype?.startsWith("image/")) return true;
+    if (item.url && /\.(png|jpe?g|gif|webp|svg|avif)(\?|$)/i.test(item.url)) return true;
+    return false;
+}
+
 export default function MediaLibraryPage() {
     const [uploading, setUploading] = useState(false);
+    const [isDragging, setIsDragging] = useState(false);
     const [lookupId, setLookupId] = useState("");
     const [loadingLookup, setLoadingLookup] = useState(false);
     const [items, setItems] = useState<MediaRecord[]>([]);
@@ -90,14 +107,39 @@ export default function MediaLibraryPage() {
                 <Card>
                     <CardBody className="space-y-3">
                         <h2 className="text-sm font-semibold text-slate-800">Upload New File</h2>
-                        <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-200 p-8 text-center cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/30 transition">
+                        <label
+                            onDragOver={(e) => {
+                                e.preventDefault();
+                                setIsDragging(true);
+                            }}
+                            onDragLeave={() => setIsDragging(false)}
+                            onDrop={(e) => {
+                                e.preventDefault();
+                                setIsDragging(false);
+                                const file = e.dataTransfer.files?.[0];
+                                handleUpload(file);
+                            }}
+                            className={cn(
+                                "flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-8 text-center cursor-pointer transition-all duration-200",
+                                isDragging
+                                    ? "border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/20"
+                                    : "border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/30",
+                            )}
+                        >
                             {uploading ? (
                                 <Loader2 className="w-7 h-7 animate-spin text-indigo-600" />
                             ) : (
                                 <Upload className="w-7 h-7 text-indigo-600" />
                             )}
-                            <span className="text-sm font-medium text-slate-700">
-                                {uploading ? "Uploading..." : "Click to select a file to upload"}
+                            <span className="text-sm font-semibold text-slate-700">
+                                {uploading
+                                    ? "Uploading..."
+                                    : isDragging
+                                      ? "Drop file here to upload"
+                                      : "Drag & drop a file here, or click to select"}
+                            </span>
+                            <span className="text-xs text-slate-400">
+                                Supports images, PDFs, and documents
                             </span>
                             <input
                                 type="file"
@@ -180,35 +222,97 @@ export default function MediaLibraryPage() {
 
             {items.length > 0 && (
                 <Card>
-                    <CardBody className="space-y-3">
-                        <h2 className="text-sm font-semibold text-slate-800">Session Uploads & Inspected Media</h2>
-                        <div className="divide-y divide-slate-100">
-                            {items.map((item) => (
-                                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-                                    <div className="min-w-0">
-                                        <p className="font-medium text-slate-800 truncate">
-                                            {item.filename || item.key || item.id}
-                                        </p>
-                                        <p className="text-xs font-mono text-slate-400">{item.id}</p>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <Button size="sm" variant="ghost" onClick={() => setSelectedDetail(item)}>
-                                            Inspect
-                                        </Button>
-                                        <Button size="sm" variant="ghost" onClick={() => handleDownloadUrl(item.id)}>
-                                            <Download size={14} />
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant="ghost"
-                                            className="text-red-500 hover:bg-red-50"
-                                            onClick={() => handleDelete(item.id)}
+                    <CardBody className="space-y-4">
+                        <div className="flex items-center justify-between">
+                            <h2 className="text-sm font-semibold text-slate-800">Session Uploads & Inspected Media</h2>
+                            <Badge variant="default" size="sm" className="tabular-nums">
+                                {items.length} files
+                            </Badge>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <AnimatePresence>
+                                {items.map((item) => {
+                                    const isImage = isImageMedia(item);
+                                    return (
+                                        <motion.div
+                                            key={item.id}
+                                            layout
+                                            variants={scaleIn}
+                                            initial="initial"
+                                            animate="animate"
+                                            exit="exit"
+                                            className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col shadow-2xs hover:border-slate-300 transition-colors"
                                         >
-                                            <Trash2 size={14} />
-                                        </Button>
-                                    </div>
-                                </div>
-                            ))}
+                                            <div className="h-36 bg-slate-100 flex items-center justify-center overflow-hidden border-b border-slate-100">
+                                                {isImage && item.url ? (
+                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                    <img
+                                                        src={item.url}
+                                                        alt={item.filename || "Media preview"}
+                                                        className="h-full w-full object-cover"
+                                                    />
+                                                ) : (
+                                                    <div className="flex flex-col items-center gap-1.5 text-slate-400">
+                                                        <FileText size={28} />
+                                                        <span className="text-[10px] font-semibold uppercase">
+                                                            {item.mimetype || "Document"}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
+                                                <div className="min-w-0">
+                                                    <p className="text-xs font-bold text-slate-800 truncate">
+                                                        {item.filename || item.key || item.id}
+                                                    </p>
+                                                    <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+                                                        <span>{formatFileSize(item.size)}</span>
+                                                        <span className="font-mono truncate max-w-[120px]">{item.id.slice(0, 8)}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-100">
+                                                    {item.url ? (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            icon={Copy}
+                                                            onClick={() => {
+                                                                navigator.clipboard.writeText(item.url!);
+                                                                toast.success("URL copied");
+                                                            }}
+                                                            className="h-7 px-2 text-xs"
+                                                        >
+                                                            Copy
+                                                        </Button>
+                                                    ) : (
+                                                        <span />
+                                                    )}
+                                                    <div className="flex items-center gap-1">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            title="Presigned Download"
+                                                            onClick={() => handleDownloadUrl(item.id)}
+                                                            className="h-7 px-2"
+                                                        >
+                                                            <Download size={14} />
+                                                        </Button>
+                                                        <Button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            title="Delete"
+                                                            className="h-7 px-2 text-red-500 hover:bg-red-50"
+                                                            onClick={() => handleDelete(item.id)}
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </motion.div>
+                                    );
+                                })}
+                            </AnimatePresence>
                         </div>
                     </CardBody>
                 </Card>
@@ -216,4 +320,3 @@ export default function MediaLibraryPage() {
         </PageWrapper>
     );
 }
-

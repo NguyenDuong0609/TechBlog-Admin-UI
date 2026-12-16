@@ -14,9 +14,12 @@ import {
     Pagination,
     Select,
     Modal,
+    Dropdown,
     type TableColumn,
 } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
+import { AnimatePresence, motion } from "framer-motion";
+import { fadeInUp } from "@/motion/variants";
 import { formatDate, formatNumber, cn } from "@/lib/utils";
 import {
     FileText,
@@ -39,6 +42,7 @@ import {
     Heart,
     Link2,
     FileCode2,
+    MoreHorizontal,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { projectQueryKey } from "@/lib/query-keys";
@@ -168,6 +172,31 @@ export default function PostsPage() {
     const [rejectReason, setRejectReason] = useState("");
     const [schedulingPost, setSchedulingPost] = useState<Post | null>(null);
     const [scheduledAtInput, setScheduledAtInput] = useState("");
+    const [selectedPostIds, setSelectedPostIds] = useState<Array<string | number>>([]);
+    const [bulkActionLoading, setBulkActionLoading] = useState<"submit" | "publish" | "delete" | null>(null);
+
+    const handleBulkAction = async (action: "submit" | "publish" | "delete") => {
+        if (selectedPostIds.length === 0) return;
+        setBulkActionLoading(action);
+        try {
+            const ids = selectedPostIds.map(String);
+            if (action === "submit") {
+                await Promise.all(ids.map((id) => submitPostMutation.mutateAsync(id)));
+                toast.success(`Submitted ${ids.length} post(s) for review`);
+            } else if (action === "publish") {
+                await Promise.all(ids.map((id) => publishPostMutation.mutateAsync(id)));
+                toast.success(`Published ${ids.length} post(s)`);
+            } else {
+                await Promise.all(ids.map((id) => deletePostMutation.mutateAsync(id)));
+                toast.success(`Deleted ${ids.length} post(s)`);
+            }
+            setSelectedPostIds([]);
+        } catch {
+            // hook handles toast error
+        } finally {
+            setBulkActionLoading(null);
+        }
+    };
 
     const handleOpenDelete = (post: Post) => {
         setDeletingPost(post);
@@ -309,11 +338,86 @@ export default function PostsPage() {
         {
             key: "actions",
             header: "",
-            width: "220px",
-            render: (_, post) => (
-                <div className="flex items-center justify-end gap-1">
-                    {!isReviewMode && post.status === "DRAFT" && (
-                        <>
+            width: "140px",
+            render: (_, post) => {
+                const isDeleted = Boolean((post as Post & { deletedAt?: string | null }).deletedAt);
+                const dropdownItems = [
+                    {
+                        label: "Preview & Reactions",
+                        icon: Eye,
+                        onClick: () => setPreviewPostId(post.id),
+                    },
+                    ...(!isReviewMode && post.status === "DRAFT" && isAdmin
+                        ? [
+                              {
+                                  label: "Publish directly",
+                                  icon: Globe,
+                                  onClick: () => publishPostMutation.mutate(post.id),
+                              },
+                              {
+                                  label: "Schedule publish",
+                                  icon: Calendar,
+                                  onClick: () => setSchedulingPost(post),
+                              },
+                          ]
+                        : []),
+                    ...(!isReviewMode && post.status === "PENDING" && isAdmin
+                        ? [
+                              {
+                                  label: "Schedule publish",
+                                  icon: Calendar,
+                                  onClick: () => setSchedulingPost(post),
+                              },
+                              {
+                                  label: "Reject",
+                                  icon: XCircle,
+                                  onClick: () => setRejectingPost(post),
+                              },
+                          ]
+                        : []),
+                    ...(!isReviewMode && post.status === "SCHEDULED" && isAdmin
+                        ? [
+                              {
+                                  label: "Cancel schedule",
+                                  icon: CalendarX,
+                                  onClick: () => cancelScheduleMutation.mutate(post.id),
+                              },
+                          ]
+                        : []),
+                    ...(!isReviewMode && post.status === "PUBLISHED"
+                        ? [
+                              {
+                                  label: "Archive",
+                                  icon: Archive,
+                                  onClick: () => archivePostMutation.mutate(post.id),
+                              },
+                          ]
+                        : []),
+                    ...(!isReviewMode && isDeleted
+                        ? [
+                              {
+                                  label: "Restore post",
+                                  icon: RotateCcw,
+                                  onClick: () => restorePostMutation.mutate(post.id),
+                              },
+                          ]
+                        : []),
+                    ...(!isReviewMode
+                        ? [
+                              { label: "", divider: true },
+                              {
+                                  label: "Delete",
+                                  icon: Trash2,
+                                  danger: true,
+                                  onClick: () => handleOpenDelete(post),
+                              },
+                          ]
+                        : []),
+                ];
+
+                return (
+                    <div className="flex items-center justify-end gap-1">
+                        {!isReviewMode && post.status === "DRAFT" && (
                             <Button
                                 variant="ghost"
                                 size="sm"
@@ -322,30 +426,8 @@ export default function PostsPage() {
                             >
                                 <Send size={15} className="text-blue-600" />
                             </Button>
-                            {isAdmin && (
-                                <>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        title="Publish directly"
-                                        onClick={() => publishPostMutation.mutate(post.id)}
-                                    >
-                                        <Globe size={15} className="text-emerald-600" />
-                                    </Button>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        title="Schedule publish"
-                                        onClick={() => setSchedulingPost(post)}
-                                    >
-                                        <Calendar size={15} className="text-indigo-600" />
-                                    </Button>
-                                </>
-                            )}
-                        </>
-                    )}
-                    {!isReviewMode && post.status === "PENDING" && isAdmin && (
-                        <>
+                        )}
+                        {!isReviewMode && post.status === "PENDING" && isAdmin && (
                             <Button
                                 variant="ghost"
                                 size="sm"
@@ -354,80 +436,23 @@ export default function PostsPage() {
                             >
                                 <CheckCircle2 size={15} className="text-emerald-600" />
                             </Button>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                title="Schedule publish"
-                                onClick={() => setSchedulingPost(post)}
-                            >
-                                <Calendar size={15} className="text-indigo-600" />
+                        )}
+                        <Link href={`/admin/posts/${post.id}/edit`}>
+                            <Button variant="ghost" size="sm" title="Edit">
+                                <Edit size={15} />
                             </Button>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                title="Reject"
-                                onClick={() => setRejectingPost(post)}
-                            >
-                                <XCircle size={15} className="text-amber-600" />
-                            </Button>
-                        </>
-                    )}
-                    {!isReviewMode && post.status === "SCHEDULED" && isAdmin && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            title="Cancel schedule"
-                            onClick={() => cancelScheduleMutation.mutate(post.id)}
-                        >
-                            <CalendarX size={15} className="text-amber-600" />
-                        </Button>
-                    )}
-                    {!isReviewMode && post.status === "PUBLISHED" && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            title="Archive"
-                            onClick={() => archivePostMutation.mutate(post.id)}
-                        >
-                            <Archive size={15} className="text-slate-500" />
-                        </Button>
-                    )}
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        title="Preview & Reactions"
-                        onClick={() => setPreviewPostId(post.id)}
-                    >
-                        <Eye size={15} className="text-indigo-600" />
-                    </Button>
-                    {!isReviewMode && Boolean((post as Post & { deletedAt?: string | null }).deletedAt) && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            title="Restore deleted post"
-                            onClick={() => restorePostMutation.mutate(post.id)}
-                        >
-                            <RotateCcw size={15} className="text-emerald-600" />
-                        </Button>
-                    )}
-                    <Link href={`/admin/posts/${post.id}/edit`}>
-                        <Button variant="ghost" size="sm" title="Edit">
-                            <Edit size={15} />
-                        </Button>
-                    </Link>
-                    {!isReviewMode && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            title="Delete"
-                            onClick={() => handleOpenDelete(post)}
-                            className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                        >
-                            <Trash2 size={15} />
-                        </Button>
-                    )}
-                </div>
-            ),
+                        </Link>
+                        <Dropdown
+                            trigger={
+                                <Button variant="ghost" size="sm" title="More actions" aria-label="More actions">
+                                    <MoreHorizontal size={15} />
+                                </Button>
+                            }
+                            items={dropdownItems}
+                        />
+                    </div>
+                );
+            },
         },
     ];
 
@@ -563,11 +588,75 @@ export default function PostsPage() {
                 </CardBody>
             </Card>
 
+            <AnimatePresence>
+                {!isReviewMode && selectedPostIds.length > 0 && (
+                    <motion.div
+                        variants={fadeInUp}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#3525CD]/25 bg-[#3525CD]/5 px-4 py-2.5 shadow-2xs"
+                    >
+                        <span className="text-xs font-bold text-[#3525CD] tabular-nums">
+                            {selectedPostIds.length} selected
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                icon={Send}
+                                isLoading={bulkActionLoading === "submit"}
+                                disabled={bulkActionLoading !== null}
+                                onClick={() => handleBulkAction("submit")}
+                                className="h-8 bg-white text-xs"
+                            >
+                                Submit
+                            </Button>
+                            {isAdmin && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    icon={Globe}
+                                    isLoading={bulkActionLoading === "publish"}
+                                    disabled={bulkActionLoading !== null}
+                                    onClick={() => handleBulkAction("publish")}
+                                    className="h-8 bg-white text-xs"
+                                >
+                                    Publish
+                                </Button>
+                            )}
+                            <Button
+                                size="sm"
+                                variant="danger"
+                                icon={Trash2}
+                                isLoading={bulkActionLoading === "delete"}
+                                disabled={bulkActionLoading !== null}
+                                onClick={() => handleBulkAction("delete")}
+                                className="h-8 text-xs"
+                            >
+                                Delete
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setSelectedPostIds([])}
+                                className="h-8 text-xs text-slate-500"
+                            >
+                                Clear
+                            </Button>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             <Card noPadding>
                 <Table
                     columns={columns}
                     data={paginatedPosts}
                     keyExtractor={(post) => post.id}
+                    selectable={!isReviewMode}
+                    selectedKeys={selectedPostIds}
+                    onSelectionChange={setSelectedPostIds}
                     emptyMessage="No posts found"
                 />
                 {totalPages > 1 && (

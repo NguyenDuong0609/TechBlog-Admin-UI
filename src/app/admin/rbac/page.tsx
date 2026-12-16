@@ -3,6 +3,7 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/common";
+import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Button, Badge } from "@/components/ui";
 import { ToastContainer } from "@/components/ui/Toast";
 import {
@@ -32,7 +33,7 @@ export default function RBACPage() {
     const fileInputRef = React.useRef<HTMLInputElement>(null);
 
     return (
-        <div className="space-y-6">
+        <PageWrapper className="space-y-6">
             {/* Breadcrumb */}
             <nav className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
                 <span className="hover:text-slate-600 cursor-pointer transition-colors">Settings</span>
@@ -297,6 +298,6 @@ export default function RBACPage() {
 
             {/* Toast Notifications */}
             <ToastContainer toasts={rbac.toasts} onRemove={rbac.removeToast} />
-        </div>
+        </PageWrapper>
     );
 }

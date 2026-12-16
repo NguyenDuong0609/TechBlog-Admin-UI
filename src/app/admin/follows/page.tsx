@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderOpen, Loader2, Search, UserCheck, UserMinus, UserPlus, Users } from "lucide-react";
+import { motion } from "framer-motion";
+import { transition } from "@/motion/transitions";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Badge, Button, Card, CardBody, Input } from "@/components/ui";
@@ -19,6 +21,8 @@ export default function FollowsPage() {
     const currentUser = useAuthStore((s) => s.user);
     const [authorIdentifier, setAuthorIdentifier] = useState("");
     const [searchedIdentifier, setSearchedIdentifier] = useState("");
+    const [authorSearch, setAuthorSearch] = useState("");
+    const [categorySearch, setCategorySearch] = useState("");
 
     const { data: allUsers = [] } = useUserList({ limit: 100 });
     const { data: allCategories = [] } = useCategoryList();
@@ -99,6 +103,27 @@ export default function FollowsPage() {
     const followingIds = new Set(followingList.map((u) => u.id));
     const followedCatIds = new Set(followedCats.map((c) => c.id));
 
+    const filteredAuthors = useMemo(() => {
+        const q = authorSearch.trim().toLowerCase();
+        return allUsers
+            .filter((u) => u.id !== currentUser?.id)
+            .filter((u) => {
+                if (!q) return true;
+                return (
+                    getUserFullName(u).toLowerCase().includes(q) ||
+                    (u.email ?? "").toLowerCase().includes(q)
+                );
+            });
+    }, [allUsers, currentUser?.id, authorSearch]);
+
+    const filteredCategories = useMemo(() => {
+        const q = categorySearch.trim().toLowerCase();
+        if (!q) return allCategories;
+        return allCategories.filter(
+            (c) => c.name.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q),
+        );
+    }, [allCategories, categorySearch]);
+
     return (
         <PageWrapper className="space-y-6">
             <PageHeader
@@ -113,7 +138,7 @@ export default function FollowsPage() {
 
             <Card>
                 <CardBody className="space-y-4">
-                    <h2 className="text-sm font-semibold text-slate-800">Author Lookup (`GET /authors/:identifier`)</h2>
+                    <h2 className="text-sm font-semibold text-slate-800">Author Lookup</h2>
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
@@ -174,19 +199,28 @@ export default function FollowsPage() {
                     <CardBody className="space-y-4">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <UserCheck className="w-4 h-4 text-indigo-600" />
+                                <UserCheck className="w-4 h-4 text-[#3525CD]" />
                                 <h2 className="text-base font-semibold text-slate-800">
-                                    Authors ({allUsers.length})
+                                    Authors ({filteredAuthors.length})
                                 </h2>
                             </div>
-                            <Badge variant="primary" size="sm">
+                            <Badge variant="primary" size="sm" className="tabular-nums">
                                 Following {followingList.length}
                             </Badge>
                         </div>
+                        <Input
+                            placeholder="Filter authors..."
+                            value={authorSearch}
+                            onChange={(e) => setAuthorSearch(e.target.value)}
+                            leftIcon={Search}
+                            size="sm"
+                            fullWidth
+                        />
                         <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-                            {allUsers
-                                .filter((u) => u.id !== currentUser?.id)
-                                .map((user) => {
+                            {filteredAuthors.length === 0 ? (
+                                <p className="py-6 text-center text-xs text-slate-400">No matching authors.</p>
+                            ) : (
+                                filteredAuthors.map((user) => {
                                     const isFollowing = followingIds.has(user.id);
                                     return (
                                         <div key={user.id} className="flex items-center justify-between py-2.5 gap-2">
@@ -196,20 +230,23 @@ export default function FollowsPage() {
                                                 </p>
                                                 <p className="text-xs text-slate-400 truncate">{user.email}</p>
                                             </div>
-                                            <Button
-                                                size="sm"
-                                                variant={isFollowing ? "secondary" : "primary"}
-                                                onClick={() =>
-                                                    isFollowing
-                                                        ? unfollowUserMutation.mutate(user.id)
-                                                        : followUserMutation.mutate(user.id)
-                                                }
-                                            >
-                                                {isFollowing ? "Unfollow" : "Follow"}
-                                            </Button>
+                                            <motion.div whileTap={{ scale: 0.96 }} transition={transition}>
+                                                <Button
+                                                    size="sm"
+                                                    variant={isFollowing ? "secondary" : "primary"}
+                                                    onClick={() =>
+                                                        isFollowing
+                                                            ? unfollowUserMutation.mutate(user.id)
+                                                            : followUserMutation.mutate(user.id)
+                                                    }
+                                                >
+                                                    {isFollowing ? "Unfollow" : "Follow"}
+                                                </Button>
+                                            </motion.div>
                                         </div>
                                     );
-                                })}
+                                })
+                            )}
                         </div>
                     </CardBody>
                 </Card>
@@ -218,38 +255,52 @@ export default function FollowsPage() {
                     <CardBody className="space-y-4">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <FolderOpen className="w-4 h-4 text-indigo-600" />
+                                <FolderOpen className="w-4 h-4 text-[#3525CD]" />
                                 <h2 className="text-base font-semibold text-slate-800">
-                                    Categories ({allCategories.length})
+                                    Categories ({filteredCategories.length})
                                 </h2>
                             </div>
-                            <Badge variant="primary" size="sm">
+                            <Badge variant="primary" size="sm" className="tabular-nums">
                                 Subscribed {followedCats.length}
                             </Badge>
                         </div>
+                        <Input
+                            placeholder="Filter categories..."
+                            value={categorySearch}
+                            onChange={(e) => setCategorySearch(e.target.value)}
+                            leftIcon={Search}
+                            size="sm"
+                            fullWidth
+                        />
                         <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-                            {allCategories.map((cat) => {
-                                const isSub = followedCatIds.has(cat.id);
-                                return (
-                                    <div key={cat.id} className="flex items-center justify-between py-2.5 gap-2">
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-medium text-slate-800 truncate">{cat.name}</p>
-                                            <p className="text-xs text-slate-400 font-mono">/{cat.slug}</p>
+                            {filteredCategories.length === 0 ? (
+                                <p className="py-6 text-center text-xs text-slate-400">No matching categories.</p>
+                            ) : (
+                                filteredCategories.map((cat) => {
+                                    const isSub = followedCatIds.has(cat.id);
+                                    return (
+                                        <div key={cat.id} className="flex items-center justify-between py-2.5 gap-2">
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-medium text-slate-800 truncate">{cat.name}</p>
+                                                <p className="text-xs text-slate-400 font-mono">/{cat.slug}</p>
+                                            </div>
+                                            <motion.div whileTap={{ scale: 0.96 }} transition={transition}>
+                                                <Button
+                                                    size="sm"
+                                                    variant={isSub ? "secondary" : "primary"}
+                                                    onClick={() =>
+                                                        isSub
+                                                            ? unfollowCatMutation.mutate(cat.id)
+                                                            : followCatMutation.mutate(cat.id)
+                                                    }
+                                                >
+                                                    {isSub ? "Unsubscribe" : "Subscribe"}
+                                                </Button>
+                                            </motion.div>
                                         </div>
-                                        <Button
-                                            size="sm"
-                                            variant={isSub ? "secondary" : "primary"}
-                                            onClick={() =>
-                                                isSub
-                                                    ? unfollowCatMutation.mutate(cat.id)
-                                                    : followCatMutation.mutate(cat.id)
-                                            }
-                                        >
-                                            {isSub ? "Unsubscribe" : "Subscribe"}
-                                        </Button>
-                                    </div>
-                                );
-                            })}
+                                    );
+                                })
+                            )}
                         </div>
                     </CardBody>
                 </Card>

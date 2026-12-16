@@ -28,6 +28,9 @@ interface TableProps<T> {
     hoverable?: boolean;
     striped?: boolean;
     compact?: boolean;
+    selectable?: boolean;
+    selectedKeys?: Array<string | number>;
+    onSelectionChange?: (keys: Array<string | number>) => void;
 }
 
 interface PaginationProps {
@@ -51,6 +54,9 @@ export function Table<T>({
     hoverable = true,
     striped = false,
     compact = false,
+    selectable = false,
+    selectedKeys = [],
+    onSelectionChange,
 }: TableProps<T>) {
     const alignStyles = {
         left: "text-left",
@@ -58,12 +64,60 @@ export function Table<T>({
         right: "text-right",
     };
 
+    const rowKeys = data.map((row, idx) => keyExtractor(row, idx));
+    const selectedSet = new Set(selectedKeys);
+    const allSelected =
+        selectable && rowKeys.length > 0 && rowKeys.every((key) => selectedSet.has(key));
+    const someSelected =
+        selectable && rowKeys.some((key) => selectedSet.has(key)) && !allSelected;
+
+    const handleToggleAll = () => {
+        if (!onSelectionChange) return;
+        if (allSelected) {
+            const rowKeySet = new Set(rowKeys);
+            onSelectionChange(selectedKeys.filter((k) => !rowKeySet.has(k)));
+        } else {
+            const merged = new Set([...selectedKeys, ...rowKeys]);
+            onSelectionChange(Array.from(merged));
+        }
+    };
+
+    const handleToggleRow = (key: string | number) => {
+        if (!onSelectionChange) return;
+        if (selectedSet.has(key)) {
+            onSelectionChange(selectedKeys.filter((k) => k !== key));
+        } else {
+            onSelectionChange([...selectedKeys, key]);
+        }
+    };
+
+    const colCount = columns.length + (selectable ? 1 : 0);
+
     return (
         <div className="w-full overflow-x-auto">
             <table className="w-full min-w-full">
                 {/* Header */}
                 <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/50">
+                        {selectable && (
+                            <th
+                                className={cn(
+                                    "w-10 text-center",
+                                    compact ? "px-3 py-2" : "px-4 py-3"
+                                )}
+                            >
+                                <input
+                                    type="checkbox"
+                                    aria-label="Select all rows"
+                                    checked={allSelected}
+                                    ref={(el) => {
+                                        if (el) el.indeterminate = someSelected;
+                                    }}
+                                    onChange={handleToggleAll}
+                                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/20 cursor-pointer"
+                                />
+                            </th>
+                        )}
                         {columns.map((column) => (
                             <th
                                 key={column.key}
@@ -92,7 +146,7 @@ export function Table<T>({
                                 exit={{ opacity: 0 }}
                                 transition={transition}
                             >
-                                <td colSpan={columns.length} className="p-0">
+                                <td colSpan={colCount} className="p-0">
                                     <div className="w-full">
                                         {Array.from({ length: 5 }).map((_, index) => (
                                             <div key={index} className="flex border-b border-slate-100 last:border-0">
@@ -123,7 +177,7 @@ export function Table<T>({
                                 transition={transition}
                             >
                                 <td
-                                    colSpan={columns.length}
+                                    colSpan={colCount}
                                     className={cn(
                                         "text-center text-slate-500",
                                         compact ? "px-4 py-8" : "px-6 py-12"
@@ -135,44 +189,67 @@ export function Table<T>({
                         ) : (
                             // Data rows
                             <React.Fragment>
-                                {data.map((row, rowIndex) => (
-                                    <motion.tr
-                                        key={keyExtractor(row, rowIndex)}
-                                        layout
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
-                                        transition={{
-                                            duration: 0.2,
-                                            delay: rowIndex * 0.03, // Stagger effect
-                                            ease: "easeOut"
-                                        }}
-                                        onClick={() => onRowClick?.(row)}
-                                        className={cn(
-                                            "transition-colors duration-100 group",
-                                            hoverable && "hover:bg-slate-50 cursor-pointer",
-                                            striped && rowIndex % 2 === 1 && "bg-slate-50/30"
-                                        )}
-                                    >
-                                        {columns.map((column) => {
-                                            const value = (row as any)[column.key];
-                                            return (
+                                {data.map((row, rowIndex) => {
+                                    const rowKey = keyExtractor(row, rowIndex);
+                                    const isSelected = selectable && selectedSet.has(rowKey);
+
+                                    return (
+                                        <motion.tr
+                                            key={rowKey}
+                                            layout
+                                            initial={{ opacity: 0, y: 10 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
+                                            transition={{
+                                                duration: 0.2,
+                                                delay: rowIndex * 0.03, // Stagger effect
+                                                ease: "easeOut"
+                                            }}
+                                            onClick={() => onRowClick?.(row)}
+                                            className={cn(
+                                                "transition-colors duration-100 group",
+                                                hoverable && "hover:bg-slate-50 cursor-pointer",
+                                                striped && rowIndex % 2 === 1 && !isSelected && "bg-slate-50/30",
+                                                isSelected && "bg-indigo-50/60 hover:bg-indigo-50/80"
+                                            )}
+                                        >
+                                            {selectable && (
                                                 <td
-                                                    key={column.key}
                                                     className={cn(
-                                                        "text-sm text-slate-700",
-                                                        compact ? "px-4 py-2" : "px-6 py-4",
-                                                        alignStyles[column.align || "left"]
+                                                        "w-10 text-center",
+                                                        compact ? "px-3 py-2" : "px-4 py-4"
                                                     )}
+                                                    onClick={(e) => e.stopPropagation()}
                                                 >
-                                                    {column.render
-                                                        ? column.render(value, row, rowIndex)
-                                                        : String(value ?? "")}
+                                                    <input
+                                                        type="checkbox"
+                                                        aria-label={`Select row ${rowIndex + 1}`}
+                                                        checked={isSelected}
+                                                        onChange={() => handleToggleRow(rowKey)}
+                                                        className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/20 cursor-pointer"
+                                                    />
                                                 </td>
-                                            );
-                                        })}
-                                    </motion.tr>
-                                ))}
+                                            )}
+                                            {columns.map((column) => {
+                                                const value = (row as any)[column.key];
+                                                return (
+                                                    <td
+                                                        key={column.key}
+                                                        className={cn(
+                                                            "text-sm text-slate-700",
+                                                            compact ? "px-4 py-2" : "px-6 py-4",
+                                                            alignStyles[column.align || "left"]
+                                                        )}
+                                                    >
+                                                        {column.render
+                                                            ? column.render(value, row, rowIndex)
+                                                            : String(value ?? "")}
+                                                    </td>
+                                                );
+                                            })}
+                                        </motion.tr>
+                                    );
+                                })}
                             </React.Fragment>
                         )}
                     </AnimatePresence>

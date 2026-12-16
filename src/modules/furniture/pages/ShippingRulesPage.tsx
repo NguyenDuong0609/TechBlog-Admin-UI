@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Calculator, Edit2, Loader2, Plus, Trash2, Truck } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Badge, Button, Card, CardBody, Input, Modal } from "@/components/ui";
+import { Badge, Button, Card, CardBody, Input, Modal, Toggle } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
 import { furnitureApi } from "../api";
 import { formatMoney } from "../format";
@@ -120,8 +120,8 @@ export default function FurnitureShippingRulesPage() {
             />
 
             <Card>
-                <CardBody className="space-y-3">
-                    <h2 className="text-sm font-semibold text-slate-800">Shipping Calculator (`POST /shipping/calculate`)</h2>
+                <CardBody className="space-y-4">
+                    <h2 className="text-sm font-semibold text-slate-800">Shipping Fee Calculator</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                         <Input label="City" value={calcCity} onChange={(e) => setCalcCity(e.target.value)} fullWidth />
                         <Input label="Order Amount (VND)" type="number" value={calcAmount} onChange={(e) => setCalcAmount(e.target.value)} fullWidth />
@@ -129,11 +129,43 @@ export default function FurnitureShippingRulesPage() {
                             Calculate Fee
                         </Button>
                     </div>
-                    {calcResult !== null && (
-                        <pre className="rounded-lg bg-slate-900 p-3 text-xs text-slate-100 overflow-auto">
-                            {JSON.stringify(calcResult, null, 2)}
-                        </pre>
-                    )}
+                    {calcResult !== null && (() => {
+                        const resObj = calcResult as Record<string, unknown>;
+                        const feeVal = Number(resObj.fee ?? resObj.shippingFee ?? resObj.amount ?? 0);
+                        const isFree = Boolean(resObj.isFree ?? resObj.freeShipping) || feeVal === 0;
+                        const ruleName = resObj.ruleName ?? (resObj.rule as { name?: string } | undefined)?.name ?? resObj.name;
+
+                        return (
+                            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                                <div>
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                        Shipping Fee
+                                    </p>
+                                    <p className="mt-1 text-xl font-black text-slate-900 tabular-nums">
+                                        {isFree ? "Free" : formatMoney(feeVal)}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                        Eligibility
+                                    </p>
+                                    <div className="mt-1">
+                                        <Badge variant={isFree ? "success" : "info"} size="sm" dot>
+                                            {isFree ? "Free Shipping Qualified" : "Standard Rate"}
+                                        </Badge>
+                                    </div>
+                                </div>
+                                <div>
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                        Applied Rule
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold text-slate-800">
+                                        {ruleName ? String(ruleName) : "Default tier"}
+                                    </p>
+                                </div>
+                            </div>
+                        );
+                    })()}
                 </CardBody>
             </Card>
 
@@ -210,15 +242,13 @@ export default function FurnitureShippingRulesPage() {
                     <Input label="Min Order Value" type="number" value={form.minOrderValue} onChange={(e) => setForm((f) => ({ ...f, minOrderValue: e.target.value }))} fullWidth />
                     <Input label="Max Order Value (optional)" type="number" value={form.maxOrderValue} onChange={(e) => setForm((f) => ({ ...f, maxOrderValue: e.target.value }))} fullWidth />
                     <Input label="Free Above (optional)" type="number" value={form.freeAbove} onChange={(e) => setForm((f) => ({ ...f, freeAbove: e.target.value }))} fullWidth />
-                    <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer pt-6">
-                        <input
-                            type="checkbox"
+                    <div className="flex items-end pb-1">
+                        <Toggle
+                            label="Default rule"
                             checked={form.isDefault}
-                            onChange={(e) => setForm((f) => ({ ...f, isDefault: e.target.checked }))}
-                            className="h-4 w-4 accent-indigo-600"
+                            onChange={(checked) => setForm((f) => ({ ...f, isDefault: checked }))}
                         />
-                        Default rule
-                    </label>
+                    </div>
                 </div>
             </Modal>
 

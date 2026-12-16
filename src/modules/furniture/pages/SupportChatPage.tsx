@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCheck, Loader2, MessageCircle, Send } from "lucide-react";
+import { ArrowLeft, CheckCheck, Loader2, MessageCircle, Search, Send } from "lucide-react";
+import { motion } from "framer-motion";
+import { fadeInUp } from "@/motion/variants";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Badge, Button, Card, CardBody, Input } from "@/components/ui";
@@ -32,7 +35,11 @@ export default function FurnitureSupportChatPage() {
     const queryClient = useQueryClient();
     const currentUser = useAuthStore((s) => s.user);
     const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
+    const [mobileShowChat, setMobileShowChat] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [convFilter, setConvFilter] = useState<"all" | "unread">("all");
     const [messageText, setMessageText] = useState("");
+    const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const conversationsQuery = useQuery({
         queryKey: projectQueryKey(["furniture", "chat", "conversations"]),
@@ -87,6 +94,23 @@ export default function FurnitureSupportChatPage() {
     const activeConv = conversations.find((c) => c.id === activeConvId);
     const messages = messagesQuery.data || [];
 
+    const filteredConversations = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return conversations.filter((conv) => {
+            if (convFilter === "unread" && !(conv.unreadCount && conv.unreadCount > 0)) {
+                return false;
+            }
+            if (!q) return true;
+            const title = (conv.user?.name || conv.user?.email || `Conversation #${conv.id}`).toLowerCase();
+            const preview = (conv.lastMessage?.content ?? "").toLowerCase();
+            return title.includes(q) || preview.includes(q);
+        });
+    }, [conversations, convFilter, searchQuery]);
+
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [messages.length, activeConvId]);
+
     return (
         <PageWrapper className="space-y-6">
             <PageHeader
@@ -100,24 +124,54 @@ export default function FurnitureSupportChatPage() {
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <Card className="lg:col-span-1">
+                <Card className={cn("lg:col-span-1", mobileShowChat ? "hidden lg:block" : "block")}>
                     <CardBody className="p-0 divide-y divide-slate-100">
-                        <div className="px-4 py-3 border-b border-slate-100">
-                            <h2 className="text-sm font-semibold text-slate-800">Customer Conversations</h2>
+                        <div className="p-3.5 space-y-2.5 border-b border-slate-100">
+                            <div className="flex items-center justify-between">
+                                <h2 className="text-sm font-semibold text-slate-800">Customer Conversations</h2>
+                                <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
+                                    {(["all", "unread"] as const).map((tab) => (
+                                        <button
+                                            key={tab}
+                                            type="button"
+                                            onClick={() => setConvFilter(tab)}
+                                            className={cn(
+                                                "px-2.5 py-1 rounded-md text-[11px] font-bold capitalize transition-all",
+                                                convFilter === tab
+                                                    ? "bg-white text-slate-900 shadow-2xs"
+                                                    : "text-slate-500 hover:text-slate-700"
+                                            )}
+                                        >
+                                            {tab}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <Input
+                                placeholder="Search customers..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                leftIcon={Search}
+                                size="sm"
+                                fullWidth
+                            />
                         </div>
                         {conversationsQuery.isLoading ? (
                             <div className="flex h-40 items-center justify-center">
                                 <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
                             </div>
-                        ) : conversations.length === 0 ? (
-                            <p className="p-6 text-sm text-slate-400 text-center">No customer conversations yet.</p>
+                        ) : filteredConversations.length === 0 ? (
+                            <p className="p-6 text-sm text-slate-400 text-center">No matching conversations.</p>
                         ) : (
-                            <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
-                                {conversations.map((conv) => (
+                            <div className="divide-y divide-slate-100 max-h-[500px] overflow-y-auto">
+                                {filteredConversations.map((conv) => (
                                     <button
                                         key={conv.id}
                                         type="button"
-                                        onClick={() => setSelectedConvId(conv.id)}
+                                        onClick={() => {
+                                            setSelectedConvId(conv.id);
+                                            setMobileShowChat(true);
+                                        }}
                                         className={`w-full text-left px-4 py-3 transition hover:bg-slate-50 ${
                                             conv.id === activeConvId ? "bg-indigo-50/70" : ""
                                         }`}
@@ -140,14 +194,24 @@ export default function FurnitureSupportChatPage() {
                     </CardBody>
                 </Card>
 
-                <Card className="lg:col-span-2">
+                <Card className={cn("lg:col-span-2", mobileShowChat ? "block" : "hidden lg:block")}>
                     <CardBody className="flex flex-col h-[580px] p-0">
-                        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100">
-                            <h2 className="text-sm font-semibold text-slate-800">
-                                {activeConv
-                                    ? activeConv.user?.name || activeConv.user?.email || `Conversation #${activeConv.id}`
-                                    : "Select a conversation"}
-                            </h2>
+                        <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-100">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <button
+                                    type="button"
+                                    onClick={() => setMobileShowChat(false)}
+                                    className="lg:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                >
+                                    <ArrowLeft size={14} />
+                                    Quay lại danh sách
+                                </button>
+                                <h2 className="text-sm font-semibold text-slate-800 truncate">
+                                    {activeConv
+                                        ? activeConv.user?.name || activeConv.user?.email || `Conversation #${activeConv.id}`
+                                        : "Select a conversation"}
+                                </h2>
+                            </div>
                             {activeConvId !== null && (
                                 <Button
                                     size="sm"
@@ -171,27 +235,36 @@ export default function FurnitureSupportChatPage() {
                             ) : messages.length === 0 ? (
                                 <p className="text-sm text-slate-400 text-center py-12">No messages yet.</p>
                             ) : (
-                                messages.map((msg) => {
-                                    const isMine = String(msg.senderId ?? "") === String(currentUser?.id ?? "");
-                                    return (
-                                        <div key={msg.id} className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}>
-                                            <div
-                                                className={`max-w-[75%] rounded-xl px-4 py-2.5 text-sm ${
-                                                    isMine
-                                                        ? "bg-indigo-600 text-white"
-                                                        : "bg-white border border-slate-200 text-slate-800"
-                                                }`}
+                                <>
+                                    {messages.map((msg) => {
+                                        const isMine = String(msg.senderId ?? "") === String(currentUser?.id ?? "");
+                                        return (
+                                            <motion.div
+                                                key={msg.id}
+                                                variants={fadeInUp}
+                                                initial="initial"
+                                                animate="animate"
+                                                className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
                                             >
-                                                <p>{msg.content}</p>
-                                            </div>
-                                            {msg.createdAt && (
-                                                <span className="mt-1 text-[11px] text-slate-400">
-                                                    {formatDateTime(msg.createdAt)}
-                                                </span>
-                                            )}
-                                        </div>
-                                    );
-                                })
+                                                <div
+                                                    className={`max-w-[75%] rounded-xl px-4 py-2.5 text-sm ${
+                                                        isMine
+                                                            ? "bg-indigo-600 text-white"
+                                                            : "bg-white border border-slate-200 text-slate-800"
+                                                    }`}
+                                                >
+                                                    <p>{msg.content}</p>
+                                                </div>
+                                                {msg.createdAt && (
+                                                    <span className="mt-1 text-[11px] text-slate-400">
+                                                        {formatDateTime(msg.createdAt)}
+                                                    </span>
+                                                )}
+                                            </motion.div>
+                                        );
+                                    })}
+                                    <div ref={messagesEndRef} />
+                                </>
                             )}
                         </div>
 

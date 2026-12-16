@@ -39,7 +39,7 @@ export function PermissionMatrix({
                 const someEnabled = group.items.some((i) => activePermissions[i.id]);
 
                 return (
-                    <Card key={group.groupName} className="border-slate-200/60 shadow-sm overflow-hidden group/card relative">
+                    <Card key={group.groupName} className="border-slate-200/80 shadow-sm rounded-xl overflow-hidden group/card relative">
                         <div className="px-6 py-4 bg-slate-50/50 border-b border-slate-100 flex items-center justify-between group-hover/card:bg-slate-50 transition-colors">
                             <div className="flex items-center gap-3">
                                 <div className="p-1.5 bg-white rounded-lg border border-slate-200 shadow-sm">

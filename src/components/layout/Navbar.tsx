@@ -1,8 +1,7 @@
 "use client";
 
-
 import { projectQueryKey } from "@/lib/query-keys";
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +20,8 @@ import {
     ChevronDown,
     ShieldAlert,
     CheckCircle,
+    User as UserIcon,
+    Settings,
 } from "lucide-react";
 
 const NotificationBell = dynamic(
@@ -44,12 +45,14 @@ function SystemHealthIndicator() {
     const isHealthy = !isError && health?.status === "ok";
 
     return (
-        <div className={cn(
-            "flex items-center gap-2 px-3 py-1.5 rounded-full border transition-all duration-300",
-            !isHealthy
-                ? "bg-amber-50 text-amber-700 border-amber-200"
-                : "bg-emerald-50 text-emerald-700 border-emerald-200"
-        )}>
+        <div
+            className={cn(
+                "flex items-center gap-2 px-3 py-1.5 rounded-full border transition-all duration-300",
+                !isHealthy
+                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                    : "bg-emerald-50 text-emerald-700 border-emerald-200",
+            )}
+        >
             {!isHealthy ? (
                 <ShieldAlert size={14} className="text-amber-600" />
             ) : (
@@ -67,7 +70,7 @@ function SystemHealthIndicator() {
  */
 function UserDropdown() {
     const router = useRouter();
-    const { user, logout } = useAuthStore();
+    const { user, modules, logout } = useAuthStore();
     const queryClient = useQueryClient();
     const fullName = getUserFullName(user);
     const roleName = getUserRoleName(user?.role);
@@ -85,7 +88,30 @@ function UserDropdown() {
         }
     };
 
+    const navItems = [
+        ...(modules.includes("profile")
+            ? [
+                  {
+                      label: "Profile",
+                      icon: UserIcon,
+                      onClick: () => router.push("/admin/profile"),
+                  },
+              ]
+            : []),
+        ...(modules.includes("settings")
+            ? [
+                  {
+                      label: "Settings",
+                      icon: Settings,
+                      onClick: () => router.push("/admin/settings"),
+                  },
+              ]
+            : []),
+    ];
+
     const userMenuItems = [
+        ...navItems,
+        ...(navItems.length > 0 ? [{ label: "", divider: true }] : []),
         { label: "Sign out", icon: LogOut, danger: true, onClick: handleSignOut },
     ];
 
@@ -96,7 +122,7 @@ function UserDropdown() {
                     className={cn(
                         "flex items-center gap-3 p-1.5 pr-3 rounded-xl",
                         "hover:bg-slate-100",
-                        "transition-colors duration-200"
+                        "transition-colors duration-200",
                     )}
                 >
                     <Avatar
@@ -118,30 +144,52 @@ function UserDropdown() {
 }
 
 /**
- * Search input component for navbar
+ * Search input component for navbar (site-aware + Cmd/Ctrl+K focus)
  */
 function SearchInput() {
     const router = useRouter();
+    const projectId = useAuthStore((s) => s.projectId);
     const [query, setQuery] = useState("");
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    const isFurniture = projectId === "furniture";
+    const placeholder = isFurniture ? "Search products..." : "Search posts...";
+    const targetRoute = isFurniture ? "/admin/products" : "/admin/posts";
+
+    useEffect(() => {
+        const handleGlobalKeyDown = (e: KeyboardEvent) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+                e.preventDefault();
+                inputRef.current?.focus();
+            }
+        };
+        window.addEventListener("keydown", handleGlobalKeyDown);
+        return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+    }, []);
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === "Enter" && query.trim()) {
-            router.push(`/admin/posts?search=${encodeURIComponent(query.trim())}`);
+            router.push(`${targetRoute}?search=${encodeURIComponent(query.trim())}`);
         }
     };
 
     return (
-        <div className="hidden md:block relative max-w-xs">
+        <div className="hidden md:block relative w-64">
             <Input
+                ref={inputRef}
                 type="search"
-                placeholder="Search posts..."
+                placeholder={placeholder}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
                 leftIcon={Search}
                 size="sm"
-                className="bg-slate-50 border-transparent focus:bg-white"
+                fullWidth
+                className="bg-slate-50 border-slate-200/70 focus:bg-white pr-12"
             />
+            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-400 shadow-2xs">
+                ⌘K
+            </kbd>
         </div>
     );
 }
@@ -161,7 +209,7 @@ export function Navbar() {
                 "sticky top-0 z-30",
                 "bg-white/80 backdrop-blur-md",
                 "border-b border-slate-200/60",
-                "px-4 lg:px-6 py-3"
+                "px-4 lg:px-6 py-3",
             )}
         >
             <div className="flex items-center justify-between gap-4">
@@ -172,13 +220,14 @@ export function Navbar() {
                             "lg:hidden p-2 rounded-lg",
                             "text-slate-500 hover:text-slate-700",
                             "hover:bg-slate-100",
-                            "transition-colors duration-200"
+                            "transition-colors duration-200",
                         )}
+                        aria-label="Open navigation"
                     >
                         <Menu size={20} />
                     </button>
 
-                    {projectId === "techblog" && <SearchInput />}
+                    <SearchInput />
                 </div>
 
                 <div className="flex items-center gap-2">

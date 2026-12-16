@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Badge, Button, Card, CardBody, Input, Modal, Select } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
+import { motion } from "framer-motion";
+import { containerVariants, fadeInUp } from "@/motion/variants";
 import { collectionsApi, type CollectionItem, type CollectionLevel } from "@/lib/api/collections.api";
 import { projectQueryKey } from "@/lib/query-keys";
 import { toast } from "@/lib/toast";
@@ -146,51 +148,74 @@ export default function CollectionsPage() {
                     <CardBody className="py-12 text-center text-slate-400">No collections found.</CardBody>
                 </Card>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {collections.map((item) => (
-                        <Card key={item.id}>
-                            <CardBody className="space-y-3">
-                                <div className="flex items-start justify-between gap-2">
-                                    <div className="min-w-0">
-                                        <h3 className="font-semibold text-slate-800 truncate">{item.name}</h3>
-                                        <div className="mt-1 flex items-center gap-1.5">
-                                            <Badge variant="primary" size="sm">
-                                                {item.level}
-                                            </Badge>
-                                            <Badge variant={item.is_public ? "success" : "default"} size="sm">
-                                                {item.is_public ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <Globe size={11} /> Public
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <Lock size={11} /> Private
-                                                    </span>
-                                                )}
-                                            </Badge>
+                <motion.div
+                    variants={containerVariants}
+                    initial="initial"
+                    animate="animate"
+                    className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+                >
+                    {collections.map((item) => {
+                        const coverUrl = (item as CollectionItem & { image?: string; imageUrl?: string; coverImage?: string }).image
+                            || (item as CollectionItem & { imageUrl?: string }).imageUrl
+                            || (item as CollectionItem & { coverImage?: string }).coverImage;
+
+                        return (
+                            <motion.div key={item.id} variants={fadeInUp}>
+                                <Card className="overflow-hidden hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all duration-200 h-full">
+                                    <div className="h-32 w-full bg-slate-100 border-b border-slate-100 flex items-center justify-center overflow-hidden">
+                                        {coverUrl ? (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img src={coverUrl} alt={item.name} className="h-full w-full object-cover" />
+                                        ) : (
+                                            <div className="flex flex-col items-center gap-1 text-slate-300">
+                                                <FolderHeart size={28} />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <CardBody className="space-y-3">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <h3 className="font-semibold text-slate-800 truncate">{item.name}</h3>
+                                                <div className="mt-1 flex items-center gap-1.5">
+                                                    <Badge variant="primary" size="sm">
+                                                        {item.level}
+                                                    </Badge>
+                                                    <Badge variant={item.is_public ? "success" : "default"} size="sm">
+                                                        {item.is_public ? (
+                                                            <span className="inline-flex items-center gap-1">
+                                                                <Globe size={11} /> Public
+                                                            </span>
+                                                        ) : (
+                                                            <span className="inline-flex items-center gap-1">
+                                                                <Lock size={11} /> Private
+                                                            </span>
+                                                        )}
+                                                    </Badge>
+                                                </div>
+                                            </div>
+                                            <div className="flex gap-1 shrink-0">
+                                                <Button variant="ghost" size="sm" onClick={() => openEdit(item)}>
+                                                    <Edit2 size={14} />
+                                                </Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="text-red-500 hover:bg-red-50"
+                                                    onClick={() => setDeleting(item)}
+                                                >
+                                                    <Trash2 size={14} />
+                                                </Button>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div className="flex gap-1 shrink-0">
-                                        <Button variant="ghost" size="sm" onClick={() => openEdit(item)}>
-                                            <Edit2 size={14} />
-                                        </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="text-red-500 hover:bg-red-50"
-                                            onClick={() => setDeleting(item)}
-                                        >
-                                            <Trash2 size={14} />
-                                        </Button>
-                                    </div>
-                                </div>
-                                <p className="text-sm text-slate-600 line-clamp-2">
-                                    {item.description || "No description"}
-                                </p>
-                            </CardBody>
-                        </Card>
-                    ))}
-                </div>
+                                        <p className="text-sm text-slate-600 line-clamp-2">
+                                            {item.description || "No description"}
+                                        </p>
+                                    </CardBody>
+                                </Card>
+                            </motion.div>
+                        );
+                    })}
+                </motion.div>
             )}
 
             <Modal
@@ -242,7 +267,25 @@ export default function CollectionsPage() {
                         />
                         Public collection
                     </label>
-                    {!editing && (
+                    {editing ? (
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                            <span className="block text-xs font-semibold text-slate-700">Current Cover Image</span>
+                            {(() => {
+                                const previewUrl = (editing as CollectionItem & { image?: string; imageUrl?: string; coverImage?: string }).image
+                                    || (editing as CollectionItem & { imageUrl?: string }).imageUrl
+                                    || (editing as CollectionItem & { coverImage?: string }).coverImage;
+                                return previewUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={previewUrl} alt={editing.name} className="h-28 w-full rounded-lg object-cover border border-slate-200" />
+                                ) : (
+                                    <div className="flex items-center gap-2 text-xs text-slate-400 py-2">
+                                        <FolderHeart size={16} />
+                                        <span>No cover image set for this collection.</span>
+                                    </div>
+                                );
+                            })()}
+                        </div>
+                    ) : (
                         <div>
                             <label className="block text-xs font-medium text-slate-700 mb-1">
                                 Cover Image (optional)

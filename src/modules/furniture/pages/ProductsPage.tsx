@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { projectQueryKey } from "@/lib/query-keys";
 import { PageHeader } from "@/components/common";
@@ -15,14 +16,11 @@ import {
     Pagination,
     Select,
     Table,
-    Toggle,
     type TableColumn,
 } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
-import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { formatMoney, flattenCategories, formatDateTime } from "../format";
 import {
-    useCreateFurnitureProduct,
     useDeleteFurnitureProduct,
     useFurnitureBrands,
     useFurnitureCategories,
@@ -30,73 +28,31 @@ import {
     useUpdateFurnitureProduct,
 } from "../hooks";
 import { furnitureApi } from "../api";
-import { slugify, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
-import type { ProductPayload, ProductUpdatePayload } from "../api";
 import type { FurnitureProduct } from "../types";
 import {
+    AlertTriangle,
+    Boxes,
+    CheckCircle2,
+    Download,
     Edit,
     Eye,
     Loader2,
     Package,
     Plus,
+    PowerOff,
+    RotateCcw,
     Search,
+    SlidersHorizontal,
     Star,
     Trash2,
-    Upload,
-    X,
 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { containerVariants, fadeInUp } from "@/motion/variants";
+import { transition } from "@/motion/transitions";
 
 const PAGE_SIZE = 12;
-
-interface FormImageItem {
-    url: string;
-    publicId?: string;
-    alt?: string;
-    isMain: boolean;
-    sortOrder: number;
-}
-
-interface FormVariantItem {
-    name: string;
-    sku: string;
-    price: string;
-    stock: string;
-    color: string;
-    material: string;
-}
-
-interface ProductFormState {
-    name: string;
-    slug: string;
-    description: string;
-    price: string;
-    salePrice: string;
-    sku: string;
-    stock: string;
-    categoryId: string;
-    brandId: string;
-    isActive: boolean;
-    isFeatured: boolean;
-    images: FormImageItem[];
-    variants: FormVariantItem[];
-}
-
-const emptyForm: ProductFormState = {
-    name: "",
-    slug: "",
-    description: "",
-    price: "",
-    salePrice: "",
-    sku: "",
-    stock: "0",
-    categoryId: "",
-    brandId: "",
-    isActive: true,
-    isFeatured: false,
-    images: [],
-    variants: [],
-};
 
 export default function FurnitureProductsPage() {
     const [page, setPage] = useState(1);
@@ -129,19 +85,16 @@ export default function FurnitureProductsPage() {
     const { data, isLoading, isFetching, error } = useFurnitureProducts(params);
     const { data: categories = [] } = useFurnitureCategories();
     const { data: brands = [] } = useFurnitureBrands();
-    const createMutation = useCreateFurnitureProduct();
     const updateMutation = useUpdateFurnitureProduct();
     const deleteMutation = useDeleteFurnitureProduct();
 
-    const [isFormOpen, setIsFormOpen] = useState(false);
-    const [editingProduct, setEditingProduct] = useState<FurnitureProduct | null>(null);
     const [deletingProduct, setDeletingProduct] = useState<FurnitureProduct | null>(null);
-    const [form, setForm] = useState<ProductFormState>(emptyForm);
-    const [slugEdited, setSlugEdited] = useState(false);
-    const [formError, setFormError] = useState<string | null>(null);
-    const [uploadingImage, setUploadingImage] = useState(false);
-    const [newImageUrl, setNewImageUrl] = useState("");
     const [inspectProduct, setInspectProduct] = useState<FurnitureProduct | null>(null);
+    const [selectedProductIds, setSelectedProductIds] = useState<Array<string | number>>([]);
+    const [isBulkStockOpen, setIsBulkStockOpen] = useState(false);
+    const [bulkStockValue, setBulkStockValue] = useState("10");
+    const [bulkUpdating, setBulkUpdating] = useState(false);
+    const [showMoreFilters, setShowMoreFilters] = useState(false);
 
     const reviewsQuery = useQuery({
         queryKey: projectQueryKey(["furniture", "product-reviews", inspectProduct?.id]),
@@ -167,8 +120,59 @@ export default function FurnitureProductsPage() {
     });
 
     const flatCategories = useMemo(() => flattenCategories(categories), [categories]);
-    const products = data?.data ?? [];
+    const products = useMemo(() => data?.data ?? [], [data?.data]);
     const totalPages = Math.max(1, data?.meta.totalPages ?? 1);
+
+    const kpis = useMemo(() => {
+        const total = data?.meta.total ?? products.length;
+        const activeCount = products.filter((p) => p.isActive).length;
+        const lowStockCount = products.filter((p) => (p.stock ?? 0) <= 5).length;
+        const avgRating =
+            products.length > 0
+                ? (products.reduce((sum, p) => sum + Number(p.avgRating ?? 0), 0) / products.length).toFixed(1)
+                : "0.0";
+        return { total, activeCount, lowStockCount, avgRating };
+    }, [data?.meta.total, products]);
+
+    const handleBulkStatusOrDelete = async (action: "activate" | "deactivate" | "delete") => {
+        if (selectedProductIds.length === 0) return;
+        setBulkUpdating(true);
+        try {
+            const ids = selectedProductIds.map((id) => Number(id));
+            if (action === "delete") {
+                await Promise.all(ids.map((id) => deleteMutation.mutateAsync(id)));
+                toast.success(`Deleted ${ids.length} product(s)`);
+            } else {
+                const isActive = action === "activate";
+                await Promise.all(
+                    ids.map((id) => updateMutation.mutateAsync({ id, data: { isActive } })),
+                );
+                toast.success(
+                    isActive
+                        ? `Activated ${ids.length} product(s)`
+                        : `Deactivated ${ids.length} product(s)`,
+                );
+            }
+            setSelectedProductIds([]);
+        } catch {
+            // mutation toast handles error
+        } finally {
+            setBulkUpdating(false);
+        }
+    };
+
+    const handleResetFilters = () => {
+        setSearchInput("");
+        setSearch("");
+        setStatusFilter("active");
+        setCategoryFilter("all");
+        setBrandFilter("all");
+        setFeaturedFilter("all");
+        setMinPriceFilter("");
+        setMaxPriceFilter("");
+        setSortBy("newest");
+        setPage(1);
+    };
 
     useEffect(() => {
         const timer = window.setTimeout(() => {
@@ -197,175 +201,6 @@ export default function FurnitureProductsPage() {
         [brands],
     );
 
-    const openCreate = () => {
-        setEditingProduct(null);
-        setForm(emptyForm);
-        setSlugEdited(false);
-        setFormError(null);
-        setIsFormOpen(true);
-    };
-
-    const openEdit = (product: FurnitureProduct) => {
-        setEditingProduct(product);
-        setForm({
-            name: product.name,
-            slug: product.slug,
-            description: product.description ?? "",
-            price: String(product.price ?? ""),
-            salePrice: product.salePrice == null ? "" : String(product.salePrice),
-            sku: product.sku ?? "",
-            stock: String(product.stock ?? 0),
-            categoryId: String(product.categoryId ?? ""),
-            brandId: product.brandId == null ? "" : String(product.brandId),
-            isActive: product.isActive,
-            isFeatured: product.isFeatured,
-            images: (product.images ?? []).map((img, idx) => ({
-                url: img.url,
-                publicId: img.publicId ?? undefined,
-                alt: img.alt ?? "",
-                isMain: Boolean(img.isMain),
-                sortOrder: img.sortOrder ?? idx,
-            })),
-            variants: (product.variants ?? []).map((v) => ({
-                name: v.name,
-                sku: v.sku ?? "",
-                price: v.price == null ? "" : String(v.price),
-                stock: String(v.stock ?? 0),
-                color: v.attributes?.color ?? "",
-                material: v.attributes?.material ?? "",
-            })),
-        });
-        setSlugEdited(true);
-        setFormError(null);
-        setIsFormOpen(true);
-    };
-
-    const handleNameChange = (value: string) => {
-        setForm((current) => ({
-            ...current,
-            name: value,
-            slug: slugEdited ? current.slug : slugify(value),
-        }));
-    };
-
-    const handleImageUpload = async (file: File | undefined) => {
-        if (!file) return;
-        setUploadingImage(true);
-        try {
-            const response = await furnitureApi.media.upload(file, "products");
-            const url = response.data?.url;
-            const publicId = response.data?.publicId;
-            if (url) {
-                setForm((current) => ({
-                    ...current,
-                    images: [
-                        ...current.images,
-                        {
-                            url,
-                            publicId,
-                            alt: current.name || "",
-                            isMain: current.images.length === 0,
-                            sortOrder: current.images.length,
-                        },
-                    ],
-                }));
-            }
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Failed to upload image");
-        } finally {
-            setUploadingImage(false);
-        }
-    };
-
-    const handleSubmit = async () => {
-        setFormError(null);
-        const price = Number(form.price);
-        const salePrice = form.salePrice.trim() ? Number(form.salePrice) : null;
-        const stock = Number(form.stock);
-        const categoryId = Number(form.categoryId);
-        const brandId = form.brandId ? Number(form.brandId) : null;
-
-        if (!form.name.trim() || !form.slug.trim() || !form.categoryId) {
-            setFormError("Name, slug, and category are required.");
-            return;
-        }
-        if (!Number.isFinite(price) || price <= 0) {
-            setFormError("Price must be greater than 0.");
-            return;
-        }
-        if (salePrice !== null && (!Number.isFinite(salePrice) || salePrice >= price)) {
-            setFormError("Sale price must be lower than price.");
-            return;
-        }
-        if (!Number.isInteger(stock) || stock < 0) {
-            setFormError("Stock must be a non-negative integer.");
-            return;
-        }
-        if (!Number.isInteger(categoryId) || categoryId <= 0) {
-            setFormError("Please select a category.");
-            return;
-        }
-
-        const payload: ProductPayload = {
-            name: form.name.trim(),
-            slug: form.slug.trim(),
-            description: form.description.trim() || undefined,
-            price,
-            salePrice,
-            sku: form.sku.trim() || undefined,
-            stock,
-            isActive: form.isActive,
-            isFeatured: form.isFeatured,
-            categoryId,
-            brandId,
-            images: form.images.length
-                ? form.images.map((img, idx) => ({
-                    url: img.url.trim(),
-                    ...(img.publicId ? { publicId: img.publicId } : {}),
-                    ...(img.alt?.trim() ? { alt: img.alt.trim() } : {}),
-                    isMain: img.isMain,
-                    sortOrder: idx,
-                }))
-                : undefined,
-            variants: form.variants.length
-                ? form.variants
-                    .filter((v) => v.name.trim())
-                    .map((v) => ({
-                        name: v.name.trim(),
-                        ...(v.sku.trim() ? { sku: v.sku.trim() } : {}),
-                        ...(v.price.trim() && Number(v.price) > 0 ? { price: Number(v.price) } : {}),
-                        stock: Math.max(0, Number(v.stock) || 0),
-                        ...((v.color.trim() || v.material.trim())
-                            ? {
-                                attributes: {
-                                    ...(v.color.trim() ? { color: v.color.trim() } : {}),
-                                    ...(v.material.trim() ? { material: v.material.trim() } : {}),
-                                },
-                            }
-                            : {}),
-                    }))
-                : undefined,
-        };
-
-        try {
-            if (editingProduct) {
-                const updatePayload = { ...payload } as ProductUpdatePayload & {
-                    images?: ProductPayload["images"];
-                    variants?: ProductPayload["variants"];
-                };
-                delete updatePayload.images;
-                delete updatePayload.variants;
-                if (!form.sku.trim()) updatePayload.sku = null;
-                await updateMutation.mutateAsync({ id: editingProduct.id, data: updatePayload });
-            } else {
-                await createMutation.mutateAsync(payload);
-            }
-            setIsFormOpen(false);
-        } catch (submitError) {
-            setFormError(submitError instanceof Error ? submitError.message : "Failed to save product");
-        }
-    };
-
     const handleDelete = async () => {
         if (!deletingProduct) return;
         try {
@@ -376,15 +211,68 @@ export default function FurnitureProductsPage() {
         }
     };
 
+    const handleBulkStockUpdate = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const stockNum = Number(bulkStockValue);
+        if (!Number.isFinite(stockNum) || stockNum < 0) {
+            toast.error("Please enter a valid non-negative stock number");
+            return;
+        }
+        setBulkUpdating(true);
+        try {
+            await Promise.all(
+                selectedProductIds.map((id) =>
+                    updateMutation.mutateAsync({ id: Number(id), data: { stock: stockNum } })
+                )
+            );
+            toast.success(`Updated stock to ${stockNum} for ${selectedProductIds.length} product(s)`);
+            setSelectedProductIds([]);
+            setIsBulkStockOpen(false);
+        } catch {
+            // mutation toast handles the error
+        } finally {
+            setBulkUpdating(false);
+        }
+    };
+
+    const handleExportSelected = () => {
+        const selectedSet = new Set(selectedProductIds);
+        const rows = products.filter((p) => selectedSet.has(p.id));
+        if (rows.length === 0) return;
+        const headers = ["id", "name", "sku", "price", "stock", "status"];
+        const csvLines = [
+            headers.join(","),
+            ...rows.map((p) =>
+                [
+                    p.id,
+                    `"${String(p.name).replace(/"/g, '""')}"`,
+                    `"${String(p.sku ?? "").replace(/"/g, '""')}"`,
+                    p.sellingPrice ?? p.price ?? 0,
+                    p.stock ?? 0,
+                    p.isActive ? "Active" : "Inactive",
+                ].join(",")
+            ),
+        ];
+        const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `furniture-products-${new Date().toISOString().slice(0, 10)}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+        toast.success(`Exported ${rows.length} product(s)`);
+    };
+
     const columns: TableColumn<FurnitureProduct>[] = [
         {
             key: "name",
             header: "Product",
             render: (_, product) => {
                 const image = product.images?.find((item) => item.isMain)?.url ?? product.images?.[0]?.url;
+                const variantCount = product.variants?.length ?? 0;
                 return (
                     <div className="flex items-center gap-3 min-w-[260px]">
-                        <div className="h-11 w-11 rounded-lg bg-slate-100 overflow-hidden shrink-0">
+                        <div className="h-10 w-10 rounded-lg border border-slate-200/80 bg-slate-100 overflow-hidden shrink-0">
                             {image ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img src={image} alt={product.name} className="h-full w-full object-cover" />
@@ -395,11 +283,29 @@ export default function FurnitureProductsPage() {
                             )}
                         </div>
                         <div className="min-w-0">
-                            <p className="font-semibold text-slate-800 line-clamp-1">{product.name}</p>
-                            <p className="text-xs text-slate-500 font-mono">/{product.slug}</p>
-                            <div className="mt-1 flex flex-wrap gap-1 text-[10px]">
-                                {product.category?.name && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{product.category.name}</span>}
-                                {product.brand?.name && <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-700">{product.brand.name}</span>}
+                            <Link
+                                href={`/admin/products/${product.id}/edit`}
+                                className="font-semibold text-slate-800 hover:text-[#3525CD] transition-colors line-clamp-1"
+                            >
+                                {product.name}
+                            </Link>
+                            <p className="text-xs text-slate-500 font-mono truncate">/{product.slug}</p>
+                            <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
+                                {product.brand?.name && (
+                                    <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700">
+                                        {product.brand.name}
+                                    </span>
+                                )}
+                                {variantCount > 0 && (
+                                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600 tabular-nums">
+                                        {variantCount} {variantCount === 1 ? "variant" : "variants"}
+                                    </span>
+                                )}
+                                {product.category?.name && (
+                                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                                        {product.category.name}
+                                    </span>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -478,9 +384,11 @@ export default function FurnitureProductsPage() {
                     <Button variant="ghost" size="sm" onClick={() => setInspectProduct(product)} aria-label="Reviews & Related">
                         <Eye size={16} className="text-indigo-600" />
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => openEdit(product)} aria-label="Edit product">
-                        <Edit size={16} />
-                    </Button>
+                    <Link href={`/admin/products/${product.id}/edit`}>
+                        <Button variant="ghost" size="sm" aria-label="Edit product">
+                            <Edit size={16} />
+                        </Button>
+                    </Link>
                     <Button
                         variant="ghost"
                         size="sm"
@@ -506,11 +414,45 @@ export default function FurnitureProductsPage() {
                     { label: "Products" },
                 ]}
                 actions={
-                    <Button icon={Plus} onClick={openCreate}>
-                        Add Product
-                    </Button>
+                    <Link href="/admin/products/create">
+                        <Button icon={Plus}>
+                            Add Product
+                        </Button>
+                    </Link>
                 }
             />
+
+            <motion.div
+                variants={containerVariants}
+                initial="initial"
+                animate="animate"
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            >
+                {[
+                    { label: "Total Products", value: kpis.total, icon: Package, tone: "bg-[#3525CD]/10 text-[#3525CD]" },
+                    { label: "Active Listings", value: kpis.activeCount, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-600" },
+                    { label: "Low Stock (<= 5)", value: kpis.lowStockCount, icon: AlertTriangle, tone: "bg-amber-50 text-[#7E3000]" },
+                    { label: "Avg Rating", value: kpis.avgRating, icon: Star, tone: "bg-amber-50 text-amber-600" },
+                ].map((kpi) => (
+                    <motion.div key={kpi.label} variants={fadeInUp}>
+                        <Card className="border-slate-200/80 shadow-2xs">
+                            <CardBody className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                                        {kpi.label}
+                                    </p>
+                                    <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">
+                                        {kpi.value}
+                                    </p>
+                                </div>
+                                <div className={cn("p-2.5 rounded-xl", kpi.tone)}>
+                                    <kpi.icon size={20} />
+                                </div>
+                            </CardBody>
+                        </Card>
+                    </motion.div>
+                ))}
+            </motion.div>
 
             <Card>
                 <CardBody className="space-y-4">
@@ -528,39 +470,79 @@ export default function FurnitureProductsPage() {
                         ]} fullWidth />
                         <Select value={categoryFilter} onChange={(value) => { setCategoryFilter(value); setPage(1); }} options={categoryOptions} fullWidth />
                         <Select value={brandFilter} onChange={(value) => { setBrandFilter(value); setPage(1); }} options={brandOptions} fullWidth />
-                        <Select value={featuredFilter} onChange={(value) => { setFeaturedFilter(value as typeof featuredFilter); setPage(1); }} options={[
-                            { value: "all", label: "All featured" },
-                            { value: "true", label: "Featured" },
-                            { value: "false", label: "Not featured" },
+                        <Select value={sortBy} onChange={(value) => { setSortBy(value as typeof sortBy); setPage(1); }} options={[
+                            { value: "newest", label: "Newest" },
+                            { value: "price_asc", label: "Price: low to high" },
+                            { value: "price_desc", label: "Price: high to low" },
+                            { value: "name", label: "Name" },
                         ]} fullWidth />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Select value={sortBy} onChange={(value) => { setSortBy(value as typeof sortBy); setPage(1); }} options={[
-                                { value: "newest", label: "Newest" },
-                                { value: "price_asc", label: "Price: low to high" },
-                                { value: "price_desc", label: "Price: high to low" },
-                                { value: "name", label: "Name" },
-                            ]} className="sm:w-48" />
-                            <Input
-                                type="number"
-                                placeholder="Min price"
-                                value={minPriceFilter}
-                                onChange={(e) => { setMinPriceFilter(e.target.value); setPage(1); }}
-                                className="w-32"
-                            />
-                            <Input
-                                type="number"
-                                placeholder="Max price"
-                                value={maxPriceFilter}
-                                onChange={(e) => { setMaxPriceFilter(e.target.value); setPage(1); }}
-                                className="w-32"
-                            />
+                        <div className="flex items-center gap-2">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                icon={SlidersHorizontal}
+                                onClick={() => setShowMoreFilters((v) => !v)}
+                            >
+                                More Filters
+                            </Button>
+                            {(featuredFilter !== "all" || minPriceFilter || maxPriceFilter || searchInput || categoryFilter !== "all" || brandFilter !== "all") && (
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    icon={RotateCcw}
+                                    onClick={handleResetFilters}
+                                >
+                                    Reset
+                                </Button>
+                            )}
                         </div>
-                        <p className="text-sm text-slate-500">
+                        <p className="text-sm text-slate-500 tabular-nums">
                             {isFetching ? "Updating..." : `${data?.meta.total ?? 0} products`}
                         </p>
                     </div>
+                    <AnimatePresence initial={false}>
+                        {showMoreFilters && (
+                            <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: "auto", opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={transition}
+                                className="overflow-hidden"
+                            >
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+                                    <Select
+                                        label="Featured"
+                                        value={featuredFilter}
+                                        onChange={(value) => { setFeaturedFilter(value as typeof featuredFilter); setPage(1); }}
+                                        options={[
+                                            { value: "all", label: "All featured" },
+                                            { value: "true", label: "Featured" },
+                                            { value: "false", label: "Not featured" },
+                                        ]}
+                                        fullWidth
+                                    />
+                                    <Input
+                                        label="Min price"
+                                        type="number"
+                                        placeholder="0"
+                                        value={minPriceFilter}
+                                        onChange={(e) => { setMinPriceFilter(e.target.value); setPage(1); }}
+                                        fullWidth
+                                    />
+                                    <Input
+                                        label="Max price"
+                                        type="number"
+                                        placeholder="Any"
+                                        value={maxPriceFilter}
+                                        onChange={(e) => { setMaxPriceFilter(e.target.value); setPage(1); }}
+                                        fullWidth
+                                    />
+                                </div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
 
                     {error ? (
                         <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
@@ -568,10 +550,88 @@ export default function FurnitureProductsPage() {
                         </div>
                     ) : (
                         <>
+                            <AnimatePresence>
+                                {selectedProductIds.length > 0 && (
+                                    <motion.div
+                                        variants={fadeInUp}
+                                        initial="initial"
+                                        animate="animate"
+                                        exit="exit"
+                                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#3525CD]/25 bg-[#3525CD]/5 px-4 py-2.5"
+                                    >
+                                        <span className="text-xs font-bold text-[#3525CD] tabular-nums">
+                                            {selectedProductIds.length} selected
+                                        </span>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                icon={CheckCircle2}
+                                                disabled={bulkUpdating}
+                                                onClick={() => handleBulkStatusOrDelete("activate")}
+                                                className="h-8 bg-white text-xs"
+                                            >
+                                                Activate
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                icon={PowerOff}
+                                                disabled={bulkUpdating}
+                                                onClick={() => handleBulkStatusOrDelete("deactivate")}
+                                                className="h-8 bg-white text-xs"
+                                            >
+                                                Deactivate
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                icon={Boxes}
+                                                disabled={bulkUpdating}
+                                                onClick={() => setIsBulkStockOpen(true)}
+                                                className="h-8 bg-white text-xs"
+                                            >
+                                                Update Stock
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                icon={Download}
+                                                disabled={bulkUpdating}
+                                                onClick={handleExportSelected}
+                                                className="h-8 bg-white text-xs"
+                                            >
+                                                Export Selected
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="danger"
+                                                icon={Trash2}
+                                                disabled={bulkUpdating}
+                                                onClick={() => handleBulkStatusOrDelete("delete")}
+                                                className="h-8 text-xs"
+                                            >
+                                                Delete
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() => setSelectedProductIds([])}
+                                                className="h-8 text-xs text-slate-500"
+                                            >
+                                                Clear
+                                            </Button>
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
                             <Table
                                 columns={columns}
                                 data={products}
                                 keyExtractor={(product) => product.id}
+                                selectable
+                                selectedKeys={selectedProductIds}
+                                onSelectionChange={setSelectedProductIds}
                                 loading={isLoading}
                                 emptyMessage="No products found"
                                 striped
@@ -587,275 +647,6 @@ export default function FurnitureProductsPage() {
                     )}
                 </CardBody>
             </Card>
-
-            <Modal
-                isOpen={isFormOpen}
-                onClose={() => setIsFormOpen(false)}
-                title={editingProduct ? "Edit Product" : "Create Product"}
-                size="full"
-                footer={
-                    <div className="flex justify-end gap-3">
-                        <Button variant="outline" onClick={() => setIsFormOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button onClick={handleSubmit} isLoading={createMutation.isPending || updateMutation.isPending}>
-                            {editingProduct ? "Save changes" : "Create product"}
-                        </Button>
-                    </div>
-                }
-            >
-                <div className="space-y-4">
-                    {formError && <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-600">{formError}</div>}
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <Input label="Name" value={form.name} onChange={(event) => handleNameChange(event.target.value)} fullWidth />
-                        <Input label="Slug" value={form.slug} onChange={(event) => { setSlugEdited(true); setForm((current) => ({ ...current, slug: slugify(event.target.value) })); }} fullWidth />
-                        <Input label="Price (VND)" type="number" min="0" value={form.price} onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))} fullWidth />
-                        <Input label="Sale price (VND)" type="number" min="0" value={form.salePrice} onChange={(event) => setForm((current) => ({ ...current, salePrice: event.target.value }))} fullWidth />
-                        <Input label="SKU" value={form.sku} onChange={(event) => setForm((current) => ({ ...current, sku: event.target.value }))} fullWidth />
-                        <Input label="Stock" type="number" min="0" value={form.stock} onChange={(event) => setForm((current) => ({ ...current, stock: event.target.value }))} fullWidth />
-                        <Select
-                            label="Category"
-                            value={form.categoryId}
-                            onChange={(value) => setForm((current) => ({ ...current, categoryId: value }))}
-                            options={flatCategories.map((category) => ({ value: String(category.id), label: `${"— ".repeat(category.depth)}${category.name}` }))}
-                            placeholder="Select category"
-                            fullWidth
-                        />
-                        <Select
-                            label="Brand"
-                            value={form.brandId}
-                            onChange={(value) => setForm((current) => ({ ...current, brandId: value }))}
-                            options={[{ value: "", label: "No brand" }, ...brands.map((brand) => ({ value: String(brand.id), label: brand.name }))]}
-                            placeholder="Select brand"
-                            fullWidth
-                        />
-                    </div>
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">Description</label>
-                        <RichTextEditor
-                            content={form.description}
-                            outputFormat="html"
-                            onHtmlChange={(html) => setForm((current) => ({ ...current, description: html }))}
-                            placeholder="Write product description..."
-                            className="min-h-[180px]"
-                        />
-                    </div>
-                    <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-                        <div className="flex items-center justify-between">
-                            <p className="text-sm font-semibold text-slate-700">Images ({form.images.length})</p>
-                            <label className={cn("inline-flex cursor-pointer shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700", uploadingImage && "opacity-60")}>
-                                {uploadingImage ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-                                <span>{uploadingImage ? "Uploading..." : "Upload Image"}</span>
-                                <input type="file" accept="image/*" className="hidden" disabled={uploadingImage} onChange={(event) => void handleImageUpload(event.target.files?.[0])} />
-                            </label>
-                        </div>
-                        {!editingProduct && (
-                            <div className="flex gap-2">
-                                <Input
-                                    placeholder="Or paste image URL https://..."
-                                    value={newImageUrl}
-                                    onChange={(e) => setNewImageUrl(e.target.value)}
-                                    fullWidth
-                                />
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="secondary"
-                                    disabled={!newImageUrl.trim()}
-                                    onClick={() => {
-                                        setForm((current) => ({
-                                            ...current,
-                                            images: [
-                                                ...current.images,
-                                                {
-                                                    url: newImageUrl.trim(),
-                                                    alt: current.name || "",
-                                                    isMain: current.images.length === 0,
-                                                    sortOrder: current.images.length,
-                                                },
-                                            ],
-                                        }));
-                                        setNewImageUrl("");
-                                    }}
-                                >
-                                    Add URL
-                                </Button>
-                            </div>
-                        )}
-                        {form.images.length > 0 && (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {form.images.map((img, idx) => (
-                                    <div key={`${img.url}-${idx}`} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 bg-slate-50">
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={img.url} alt={img.alt || "Product"} className="h-12 w-12 rounded object-cover shrink-0" />
-                                        <div className="min-w-0 flex-1 space-y-1">
-                                            <input
-                                                type="text"
-                                                placeholder="Alt text"
-                                                value={img.alt ?? ""}
-                                                disabled={Boolean(editingProduct)}
-                                                onChange={(e) =>
-                                                    setForm((current) => ({
-                                                        ...current,
-                                                        images: current.images.map((item, i) =>
-                                                            i === idx ? { ...item, alt: e.target.value } : item,
-                                                        ),
-                                                    }))
-                                                }
-                                                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs"
-                                            />
-                                            <div className="flex items-center gap-2 text-[11px]">
-                                                <button
-                                                    type="button"
-                                                    disabled={Boolean(editingProduct)}
-                                                    onClick={() =>
-                                                        setForm((current) => ({
-                                                            ...current,
-                                                            images: current.images.map((item, i) => ({
-                                                                ...item,
-                                                                isMain: i === idx,
-                                                            })),
-                                                        }))
-                                                    }
-                                                    className={img.isMain ? "font-semibold text-indigo-600" : "text-slate-500"}
-                                                >
-                                                    {img.isMain ? "Main image" : "Set main"}
-                                                </button>
-                                            </div>
-                                        </div>
-                                        {!editingProduct && (
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    setForm((current) => ({
-                                                        ...current,
-                                                        images: current.images.filter((_, i) => i !== idx),
-                                                    }))
-                                                }
-                                                className="text-slate-400 hover:text-red-500"
-                                            >
-                                                <X size={14} />
-                                            </button>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                        {editingProduct && <p className="text-xs text-slate-500">Images and variants are read-only in the current update endpoint.</p>}
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-                        <div className="flex items-center justify-between">
-                            <p className="text-sm font-semibold text-slate-700">Variants ({form.variants.length})</p>
-                            {!editingProduct && (
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="secondary"
-                                    icon={Plus}
-                                    onClick={() =>
-                                        setForm((current) => ({
-                                            ...current,
-                                            variants: [
-                                                ...current.variants,
-                                                { name: "", sku: "", price: "", stock: "0", color: "", material: "" },
-                                            ],
-                                        }))
-                                    }
-                                >
-                                    Add Variant
-                                </Button>
-                            )}
-                        </div>
-                        {form.variants.map((variant, idx) => (
-                            <div key={idx} className="grid grid-cols-2 sm:grid-cols-6 gap-2 rounded-lg border border-slate-200 p-2.5 bg-slate-50 items-center">
-                                <input
-                                    placeholder="Variant name *"
-                                    value={variant.name}
-                                    disabled={Boolean(editingProduct)}
-                                    onChange={(e) =>
-                                        setForm((c) => ({
-                                            ...c,
-                                            variants: c.variants.map((v, i) => (i === idx ? { ...v, name: e.target.value } : v)),
-                                        }))
-                                    }
-                                    className="rounded border border-slate-200 bg-white px-2 py-1.5 text-xs col-span-2 sm:col-span-1"
-                                />
-                                <input
-                                    placeholder="SKU"
-                                    value={variant.sku}
-                                    disabled={Boolean(editingProduct)}
-                                    onChange={(e) =>
-                                        setForm((c) => ({
-                                            ...c,
-                                            variants: c.variants.map((v, i) => (i === idx ? { ...v, sku: e.target.value } : v)),
-                                        }))
-                                    }
-                                    className="rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
-                                />
-                                <input
-                                    type="number"
-                                    placeholder="Price"
-                                    value={variant.price}
-                                    disabled={Boolean(editingProduct)}
-                                    onChange={(e) =>
-                                        setForm((c) => ({
-                                            ...c,
-                                            variants: c.variants.map((v, i) => (i === idx ? { ...v, price: e.target.value } : v)),
-                                        }))
-                                    }
-                                    className="rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
-                                />
-                                <input
-                                    type="number"
-                                    placeholder="Stock"
-                                    value={variant.stock}
-                                    disabled={Boolean(editingProduct)}
-                                    onChange={(e) =>
-                                        setForm((c) => ({
-                                            ...c,
-                                            variants: c.variants.map((v, i) => (i === idx ? { ...v, stock: e.target.value } : v)),
-                                        }))
-                                    }
-                                    className="rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
-                                />
-                                <input
-                                    placeholder="Color / Material"
-                                    value={variant.color}
-                                    disabled={Boolean(editingProduct)}
-                                    onChange={(e) =>
-                                        setForm((c) => ({
-                                            ...c,
-                                            variants: c.variants.map((v, i) => (i === idx ? { ...v, color: e.target.value } : v)),
-                                        }))
-                                    }
-                                    className="rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
-                                />
-                                {!editingProduct && (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="ghost"
-                                        className="text-red-500"
-                                        onClick={() =>
-                                            setForm((c) => ({
-                                                ...c,
-                                                variants: c.variants.filter((_, i) => i !== idx),
-                                            }))
-                                        }
-                                    >
-                                        <X size={14} />
-                                    </Button>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                    <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 p-4 sm:grid-cols-2">
-                        <Toggle checked={form.isActive} onChange={(checked) => setForm((current) => ({ ...current, isActive: checked }))} label="Active" description="Visible in the store" />
-                        <Toggle checked={form.isFeatured} onChange={(checked) => setForm((current) => ({ ...current, isFeatured: checked }))} label="Featured" description="Show in featured collections" />
-                    </div>
-                </div>
-            </Modal>
 
             <ConfirmDeleteModal
                 isOpen={Boolean(deletingProduct)}
@@ -911,6 +702,37 @@ export default function FurnitureProductsPage() {
                         )}
                     </div>
                 </div>
+            </Modal>
+
+            <Modal
+                isOpen={isBulkStockOpen}
+                onClose={() => setIsBulkStockOpen(false)}
+                title={`Update Stock (${selectedProductIds.length} selected)`}
+                size="sm"
+            >
+                <form onSubmit={handleBulkStockUpdate} className="space-y-4">
+                    <Input
+                        label="New Stock Quantity"
+                        type="number"
+                        min={0}
+                        value={bulkStockValue}
+                        onChange={(e) => setBulkStockValue(e.target.value)}
+                        fullWidth
+                        required
+                    />
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setIsBulkStockOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button type="submit" isLoading={bulkUpdating}>
+                            Apply Stock
+                        </Button>
+                    </div>
+                </form>
             </Modal>
         </PageWrapper>
     );

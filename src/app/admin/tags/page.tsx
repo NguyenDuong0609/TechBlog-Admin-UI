@@ -10,13 +10,22 @@ import { slugify } from "@/lib/utils";
 import { useTagList, useCreateTag, useUpdateTag, useDeleteTag } from "@/features/tags/hooks/useTags";
 import type { Tag } from "@/types/api";
 
-function stringToColor(str: string) {
+const ACCESSIBLE_TAG_PALETTE = [
+    { bg: "#EEF2FF", text: "#3525CD", dot: "#3525CD" }, // Indigo (#3525CD)
+    { bg: "#EFF6FF", text: "#1D4ED8", dot: "#2563EB" }, // Blue
+    { bg: "#ECFDF5", text: "#047857", dot: "#10B981" }, // Emerald
+    { bg: "#FFFBEB", text: "#B45309", dot: "#D97706" }, // Amber
+    { bg: "#FDF2F8", text: "#BE185D", dot: "#DB2777" }, // Pink
+    { bg: "#F5F3FF", text: "#6D28D9", dot: "#7C3AED" }, // Violet
+    { bg: "#ECFEFF", text: "#0E7490", dot: "#0891B2" }, // Cyan
+];
+
+function getAccessibleTagTheme(str: string) {
     let hash = 0;
     for (let i = 0; i < str.length; i++) {
         hash = str.charCodeAt(i) + ((hash << 5) - hash);
     }
-    const c = (hash & 0x00ffffff).toString(16).toUpperCase();
-    return "#" + "00000".substring(0, 6 - c.length) + c;
+    return ACCESSIBLE_TAG_PALETTE[Math.abs(hash) % ACCESSIBLE_TAG_PALETTE.length];
 }
 
 export default function TagsPage() {
@@ -148,15 +157,15 @@ export default function TagsPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {filteredTags.map((tag) => {
-                    const tagColor = stringToColor(tag.name);
+                    const tagTheme = getAccessibleTagTheme(tag.name);
                     return (
                         <Card key={tag.id} className="group hover:shadow-md transition-all duration-200">
                             <CardBody className="p-4">
                                 <div className="flex items-start justify-between">
                                     <div className="flex items-center gap-3">
                                         <span
-                                            className="w-4 h-4 rounded-full flex-shrink-0"
-                                            style={{ backgroundColor: tagColor }}
+                                            className="w-3.5 h-3.5 rounded-full flex-shrink-0"
+                                            style={{ backgroundColor: tagTheme.dot }}
                                         />
                                         <div>
                                             <h3 className="font-semibold text-slate-800">{tag.name}</h3>
@@ -181,10 +190,10 @@ export default function TagsPage() {
                                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
                                     <span className="text-xs text-slate-500">Usage count</span>
                                     <span
-                                        className="px-2 py-0.5 text-xs font-medium rounded-full"
+                                        className="px-2.5 py-0.5 text-xs font-semibold rounded-full tabular-nums"
                                         style={{
-                                            backgroundColor: `${tagColor}20`,
-                                            color: tagColor,
+                                            backgroundColor: tagTheme.bg,
+                                            color: tagTheme.text,
                                         }}
                                     >
                                         {tag.usageCount || 0} posts
@@ -198,9 +207,31 @@ export default function TagsPage() {
 
             {filteredTags.length === 0 && (
                 <Card>
-                    <CardBody className="text-center py-12">
-                        <Tags className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                        <p className="text-slate-500">No tags found</p>
+                    <CardBody className="text-center py-12 space-y-3">
+                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                            <Tags className="w-6 h-6" />
+                        </div>
+                        <div>
+                            <p className="text-sm font-bold text-slate-800">
+                                {searchQuery.trim() ? "Không tìm thấy tag phù hợp" : "Chưa có tag nào"}
+                            </p>
+                            <p className="text-xs text-slate-500 mt-1">
+                                {searchQuery.trim()
+                                    ? `Không có tag nào khớp với "${searchQuery}".`
+                                    : "Tạo tag đầu tiên để gắn nhãn và phân loại bài viết."}
+                            </p>
+                        </div>
+                        <div className="pt-1">
+                            {searchQuery.trim() ? (
+                                <Button variant="outline" size="sm" onClick={() => setSearchQuery("")}>
+                                    Xóa tìm kiếm
+                                </Button>
+                            ) : (
+                                <Button icon={Plus} size="sm" onClick={handleOpenCreate}>
+                                    Tạo tag nhanh
+                                </Button>
+                            )}
+                        </div>
                     </CardBody>
                 </Card>
             )}

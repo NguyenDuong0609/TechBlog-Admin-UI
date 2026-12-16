@@ -19,11 +19,15 @@ import {
     Table,
     type TableColumn,
 } from "@/components/ui";
-import { formatReportValue } from "../format";
+import { formatDateTime, formatReportValue } from "../format";
 import { useFurnitureReport, useFurnitureReportCatalog } from "../hooks";
 import type { ReportQueryParams } from "../api";
 import type { FurnitureOrderStatus, FurnitureReportDefinition } from "../types";
 import { BarChart3, ChevronRight, Download, FileSpreadsheet, History, Loader2, RefreshCw, Search } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { containerVariants, fadeInUp } from "@/motion/variants";
+import { transition } from "@/motion/transitions";
+import { cn, formatNumber } from "@/lib/utils";
 
 const PAGE_SIZE = 50;
 
@@ -146,7 +150,17 @@ export default function FurnitureReportsPage() {
     const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
     const { data: catalog, isLoading: catalogLoading, error: catalogError } = useFurnitureReportCatalog();
-    const reports = catalog?.reports ?? [];
+    const reports = useMemo(() => catalog?.reports ?? [], [catalog?.reports]);
+    const groupedReports = useMemo(() => {
+        const map = new Map<string, FurnitureReportDefinition[]>();
+        for (const r of reports) {
+            const groupName = r.group || "General";
+            const list = map.get(groupName) ?? [];
+            list.push(r);
+            map.set(groupName, list);
+        }
+        return Array.from(map.entries());
+    }, [reports]);
     const selectedReport = reports.find((report) => report.id === selectedReportId) ?? reports[0];
     const activeReportId = selectedReport?.id ?? null;
     const filters = useMemo(() => selectedReport?.filters ?? [], [selectedReport]);
@@ -177,7 +191,34 @@ export default function FurnitureReportsPage() {
 
     const { data: result, isLoading, isFetching, error } = useFurnitureReport(activeReportId, params);
     const columns = useMemo(() => buildColumns(selectedReport), [selectedReport]);
-    const rows = result?.rows ?? [];
+    const rows = useMemo(() => result?.rows ?? [], [result?.rows]);
+
+    const summaryMetrics = useMemo(() => {
+        const numericCols = (selectedReport?.columns ?? [])
+            .filter((c) => c.type === "money" || c.type === "int")
+            .slice(0, 2);
+
+        const colSummaries = numericCols.map((col) => {
+            const total = rows.reduce((sum, row) => {
+                const raw = Number(row[col.key] ?? 0);
+                return sum + (Number.isFinite(raw) ? raw : 0);
+            }, 0);
+            return {
+                label: `${col.header} (Page)`,
+                value: formatReportValue(total, col.type),
+            };
+        });
+
+        return [
+            { label: "Total Records", value: formatNumber(result?.total ?? rows.length) },
+            ...colSummaries,
+        ];
+    }, [selectedReport?.columns, rows, result?.total]);
+
+    const exportsList = exportsHistoryQuery.data || [];
+    const hasActiveExports = exportsList.some(
+        (exp) => exp.status !== "DONE" && exp.status !== "COMPLETED" && exp.status !== "FAILED",
+    );
 
     const selectReport = (reportId: string) => {
         setSelectedReportId(reportId);
@@ -219,125 +260,186 @@ export default function FurnitureReportsPage() {
                 ]}
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
-                        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                            <button
-                                type="button"
-                                onClick={() => setViewMode("reports")}
-                                className={`px-3 py-1.5 text-xs font-medium rounded-md transition ${
-                                    viewMode === "reports" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50"
-                                }`}
-                            >
-                                Reports
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setViewMode("exports")}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition ${
-                                    viewMode === "exports" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50"
-                                }`}
-                            >
-                                <History size={13} /> Export History
-                            </button>
+                        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+                            {([
+                                { key: "reports", label: "Reports", icon: BarChart3 },
+                                { key: "exports", label: "Export History", icon: History },
+                            ] as const).map((tab) => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setViewMode(tab.key)}
+                                    className={cn(
+                                        "relative inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-colors",
+                                        viewMode === tab.key ? "text-white" : "text-slate-600 hover:text-slate-900",
+                                    )}
+                                >
+                                    {viewMode === tab.key && (
+                                        <motion.span
+                                            layoutId="reports-view-tab"
+                                            className="absolute inset-0 rounded-lg bg-[#3525CD]"
+                                            transition={transition}
+                                        />
+                                    )}
+                                    <tab.icon size={13} className="relative z-10" />
+                                    <span className="relative z-10">{tab.label}</span>
+                                </button>
+                            ))}
                         </div>
-                        <Button icon={Download} variant="outline" size="sm" onClick={() => downloadCsv(selectedReport, rows)} disabled={!rows.length}>
-                            Page CSV
-                        </Button>
-                        <Button
-                            icon={FileSpreadsheet}
-                            size="sm"
-                            isLoading={exportingFormat === "csv"}
-                            disabled={!activeReportId}
-                            onClick={() => handleAsyncExport("csv")}
-                        >
-                            Export CSV
-                        </Button>
-                        <Button
-                            icon={FileSpreadsheet}
-                            variant="secondary"
-                            size="sm"
-                            isLoading={exportingFormat === "xlsx"}
-                            disabled={!activeReportId}
-                            onClick={() => handleAsyncExport("xlsx")}
-                        >
-                            Export XLSX
-                        </Button>
+                        {viewMode === "reports" && (
+                            <>
+                                <Button icon={Download} variant="outline" size="sm" onClick={() => downloadCsv(selectedReport, rows)} disabled={!rows.length}>
+                                    Page CSV
+                                </Button>
+                                <Button
+                                    icon={FileSpreadsheet}
+                                    size="sm"
+                                    isLoading={exportingFormat === "csv"}
+                                    disabled={!activeReportId}
+                                    onClick={() => handleAsyncExport("csv")}
+                                >
+                                    Export CSV
+                                </Button>
+                                <Button
+                                    icon={FileSpreadsheet}
+                                    variant="secondary"
+                                    size="sm"
+                                    isLoading={exportingFormat === "xlsx"}
+                                    disabled={!activeReportId}
+                                    onClick={() => handleAsyncExport("xlsx")}
+                                >
+                                    Export XLSX
+                                </Button>
+                            </>
+                        )}
                     </div>
                 }
             />
 
-            {viewMode === "exports" ? (
-                <Card>
-                    <CardHeader
-                        title="Background Export History"
-                        subtitle="CSV / XLSX exports processed asynchronously via RabbitMQ"
-                        action={
-                            <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => exportsHistoryQuery.refetch()}>
-                                Refresh
-                            </Button>
-                        }
-                    />
-                    <CardBody>
-                        {exportsHistoryQuery.isLoading ? (
-                            <div className="flex h-32 items-center justify-center">
-                                <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
-                            </div>
-                        ) : (exportsHistoryQuery.data || []).length === 0 ? (
-                            <p className="py-8 text-center text-sm text-slate-400">No background exports yet.</p>
-                        ) : (
-                            <div className="divide-y divide-slate-100">
-                                {(exportsHistoryQuery.data || []).map((exp) => (
-                                    <div key={exp.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-                                        <div>
-                                            <p className="font-semibold text-slate-800">
-                                                {exp.reportId} ({exp.format.toUpperCase()})
-                                            </p>
-                                            <p className="text-xs font-mono text-slate-400">{exp.id}</p>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <Badge variant={exp.status === "DONE" || exp.status === "COMPLETED" ? "success" : exp.status === "FAILED" ? "danger" : "warning"}>
-                                                {exp.status}
-                                            </Badge>
-                                            {(exp.status === "DONE" || exp.status === "COMPLETED") && (
-                                                <Button
-                                                    size="sm"
-                                                    icon={Download}
-                                                    isLoading={downloadExportMutation.isPending}
-                                                    onClick={() => downloadExportMutation.mutate(exp.id)}
+            <AnimatePresence mode="wait">
+                {viewMode === "exports" ? (
+                    <motion.div
+                        key="reports-exports-view"
+                        variants={fadeInUp}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                    >
+                        <Card>
+                            <CardHeader
+                                title="Background Export History"
+                                subtitle="CSV / XLSX exports processed asynchronously via RabbitMQ"
+                                action={
+                                    <div className="flex items-center gap-2">
+                                        {hasActiveExports && (
+                                            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                                                <span className="relative flex h-2 w-2">
+                                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
+                                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600" />
+                                                </span>
+                                                Auto-refreshing 5s
+                                            </span>
+                                        )}
+                                        <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => exportsHistoryQuery.refetch()}>
+                                            Refresh
+                                        </Button>
+                                    </div>
+                                }
+                            />
+                            <CardBody>
+                                {exportsHistoryQuery.isLoading ? (
+                                    <div className="flex h-32 items-center justify-center">
+                                        <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+                                    </div>
+                                ) : exportsList.length === 0 ? (
+                                    <p className="py-8 text-center text-sm text-slate-400">No background exports yet.</p>
+                                ) : (
+                                    <div className="divide-y divide-slate-100">
+                                        {exportsList.map((exp) => {
+                                            const createdAt = (exp as { createdAt?: string }).createdAt;
+                                            return (
+                                                <div key={exp.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                                                    <div className="space-y-1">
+                                                        <div className="flex items-center gap-2">
+                                                            <p className="font-semibold text-slate-800">{exp.reportId}</p>
+                                                            <Badge variant={exp.format.toLowerCase() === "xlsx" ? "info" : "primary"} size="sm">
+                                                                {exp.format.toUpperCase()}
+                                                            </Badge>
+                                                        </div>
+                                                        <p className="text-xs font-mono text-slate-400">
+                                                            {exp.id}
+                                                            {createdAt ? ` · ${formatDateTime(createdAt)}` : ""}
+                                                        </p>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <Badge variant={exp.status === "DONE" || exp.status === "COMPLETED" ? "success" : exp.status === "FAILED" ? "danger" : "warning"} dot>
+                                                            {exp.status}
+                                                        </Badge>
+                                                        {(exp.status === "DONE" || exp.status === "COMPLETED") && (
+                                                            <Button
+                                                                size="sm"
+                                                                icon={Download}
+                                                                isLoading={downloadExportMutation.isPending}
+                                                                onClick={() => downloadExportMutation.mutate(exp.id)}
+                                                            >
+                                                                Download
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </CardBody>
+                        </Card>
+                    </motion.div>
+                ) : (
+                    <motion.div
+                        key="reports-catalog-view"
+                        variants={fadeInUp}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        className="grid grid-cols-1 gap-6 xl:grid-cols-[280px_1fr]"
+                    >
+                        <Card className="h-fit">
+                            <CardHeader title="Reports" subtitle={`${reports.length} available`} />
+                            <CardBody className="space-y-4">
+                                {catalogLoading && <p className="text-sm text-slate-400">Loading reports...</p>}
+                                {catalogError && <p className="text-sm text-red-600">{catalogError instanceof Error ? catalogError.message : "Failed to load reports"}</p>}
+                                {groupedReports.map(([groupName, groupItems]) => (
+                                    <div key={groupName} className="space-y-1">
+                                        <p className="px-3 text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mb-1.5">
+                                            {groupName}
+                                        </p>
+                                        {groupItems.map((report) => {
+                                            const isActive = report.id === activeReportId;
+                                            return (
+                                                <button
+                                                    key={report.id}
+                                                    type="button"
+                                                    onClick={() => selectReport(report.id)}
+                                                    className={cn(
+                                                        "relative w-full rounded-xl px-3 py-2.5 text-left transition-colors",
+                                                        isActive ? "text-[#3525CD]" : "text-slate-700 hover:bg-slate-50",
+                                                    )}
                                                 >
-                                                    Download
-                                                </Button>
-                                            )}
-                                        </div>
+                                                    {isActive && (
+                                                        <motion.span
+                                                            layoutId="active-report-item"
+                                                            className="absolute inset-0 rounded-xl bg-[#3525CD]/10 border border-[#3525CD]/20"
+                                                            transition={transition}
+                                                        />
+                                                    )}
+                                                    <span className="relative z-10 block text-sm font-semibold">{report.title}</span>
+                                                </button>
+                                            );
+                                        })}
                                     </div>
                                 ))}
-                            </div>
-                        )}
-                    </CardBody>
-                </Card>
-            ) : (
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[280px_1fr]">
-                <Card>
-                    <CardHeader title="Reports" subtitle={`${reports.length} available`} />
-                    <CardBody className="space-y-1">
-                        {catalogLoading && <p className="text-sm text-slate-400">Loading reports...</p>}
-                        {catalogError && <p className="text-sm text-red-600">{catalogError instanceof Error ? catalogError.message : "Failed to load reports"}</p>}
-                        {reports.map((report) => (
-                            <button
-                                key={report.id}
-                                type="button"
-                                onClick={() => selectReport(report.id)}
-                                className={`w-full rounded-xl px-3 py-2.5 text-left transition ${
-                                    report.id === activeReportId
-                                        ? "bg-indigo-50 text-indigo-700"
-                                        : "text-slate-700 hover:bg-slate-50"
-                                }`}
-                            >
-                                <p className="text-sm font-semibold">{report.title}</p>
-                                <p className="mt-0.5 text-xs text-slate-500">{report.group}</p>
-                            </button>
-                        ))}
-                    </CardBody>
-                </Card>
+                            </CardBody>
+                        </Card>
 
                 <div className="space-y-6">
                     {selectedReport && (
@@ -417,6 +519,29 @@ export default function FurnitureReportsPage() {
                                     </div>
                                 ) : (
                                     <>
+                                        {rows.length > 0 && (
+                                            <motion.div
+                                                variants={containerVariants}
+                                                initial="initial"
+                                                animate="animate"
+                                                className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+                                            >
+                                                {summaryMetrics.map((metric) => (
+                                                    <motion.div
+                                                        key={metric.label}
+                                                        variants={fadeInUp}
+                                                        className="rounded-xl border border-slate-200/80 bg-slate-50/60 px-4 py-3"
+                                                    >
+                                                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                                            {metric.label}
+                                                        </p>
+                                                        <p className="mt-1 text-lg font-black text-slate-900 tabular-nums">
+                                                            {metric.value}
+                                                        </p>
+                                                    </motion.div>
+                                                ))}
+                                            </motion.div>
+                                        )}
                                         <Table
                                             columns={columns}
                                             data={rows}
@@ -477,8 +602,9 @@ export default function FurnitureReportsPage() {
                         </Card>
                     )}
                 </div>
-            </div>
-            )}
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </PageWrapper>
     );
 }

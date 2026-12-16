@@ -12,6 +12,7 @@ import {
     Button,
     Card,
     CardBody,
+    Drawer,
     Input,
     Modal,
     Pagination,
@@ -31,7 +32,19 @@ import {
     useUpdateFurnitureOrderStatus,
 } from "../hooks";
 import type { FurnitureOrder, FurnitureOrderStatus } from "../types";
-import { ClipboardList, Download, Eye, FileSpreadsheet, Loader2, PackageCheck, RotateCcw, Search, ShoppingCart, Users } from "lucide-react";
+import { Check, ClipboardList, Download, Eye, FileSpreadsheet, Loader2, PackageCheck, RotateCcw, Search, ShoppingCart, Users } from "lucide-react";
+import { motion } from "framer-motion";
+import { transition } from "@/motion/transitions";
+import { cn } from "@/lib/utils";
+import {
+    ResponsiveContainer,
+    AreaChart,
+    Area,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip as ChartTooltip,
+} from "recharts";
 
 const PAGE_SIZE = 10;
 
@@ -44,6 +57,14 @@ const statusOptions: Array<{ value: FurnitureOrderStatus | "all"; label: string 
     { value: "DELIVERED", label: "Delivered" },
     { value: "CANCELLED", label: "Cancelled" },
     { value: "REFUNDED", label: "Refunded" },
+];
+
+const ORDER_FLOW_STEPS: FurnitureOrderStatus[] = [
+    "PENDING",
+    "CONFIRMED",
+    "PROCESSING",
+    "SHIPPING",
+    "DELIVERED",
 ];
 
 const nextStatusOptions: FurnitureOrderStatus[] = [
@@ -69,6 +90,11 @@ export default function FurnitureOrdersPage() {
     const [statusNote, setStatusNote] = useState("");
     const [exportingCsv, setExportingCsv] = useState(false);
     const [exportingExcel, setExportingExcel] = useState(false);
+    const [pendingReturnAction, setPendingReturnAction] = useState<{
+        id: number;
+        status: "APPROVED" | "REJECTED";
+    } | null>(null);
+    const [returnAdminNote, setReturnAdminNote] = useState("");
 
     const returnRequestsQuery = useQuery({
         queryKey: projectQueryKey(["furniture", "return-requests"]),
@@ -279,17 +305,27 @@ export default function FurnitureOrdersPage() {
                 ]}
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
-                        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
                             {(["orders", "returns", "analytics"] as const).map((tab) => (
                                 <button
                                     key={tab}
                                     type="button"
                                     onClick={() => setActiveTab(tab)}
-                                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition ${
-                                        activeTab === tab ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50"
-                                    }`}
+                                    className={cn(
+                                        "relative px-3.5 py-1.5 text-xs font-bold rounded-lg transition-colors",
+                                        activeTab === tab ? "text-white" : "text-slate-600 hover:text-slate-900",
+                                    )}
                                 >
-                                    {tab === "orders" ? "Orders" : tab === "returns" ? "Return Requests" : "Revenue & Top Products"}
+                                    {activeTab === tab && (
+                                        <motion.span
+                                            layoutId="orders-page-tab"
+                                            className="absolute inset-0 rounded-lg bg-[#3525CD]"
+                                            transition={transition}
+                                        />
+                                    )}
+                                    <span className="relative z-10">
+                                        {tab === "orders" ? "Orders" : tab === "returns" ? "Return Requests" : "Revenue & Top Products"}
+                                    </span>
                                 </button>
                             ))}
                         </div>
@@ -339,14 +375,20 @@ export default function FurnitureOrdersPage() {
                                                     <Button
                                                         size="sm"
                                                         variant="secondary"
-                                                        onClick={() => updateReturnMutation.mutate({ id: req.id, status: "APPROVED" })}
+                                                        onClick={() => {
+                                                            setPendingReturnAction({ id: req.id, status: "APPROVED" });
+                                                            setReturnAdminNote("");
+                                                        }}
                                                     >
                                                         Approve
                                                     </Button>
                                                     <Button
                                                         size="sm"
                                                         variant="danger"
-                                                        onClick={() => updateReturnMutation.mutate({ id: req.id, status: "REJECTED" })}
+                                                        onClick={() => {
+                                                            setPendingReturnAction({ id: req.id, status: "REJECTED" });
+                                                            setReturnAdminNote("");
+                                                        }}
                                                     >
                                                         Reject
                                                     </Button>
@@ -365,27 +407,118 @@ export default function FurnitureOrdersPage() {
             ) : activeTab === "analytics" ? (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <Card>
-                        <CardBody className="space-y-3">
+                        <CardBody className="space-y-4">
                             <h2 className="text-base font-semibold text-slate-800">Revenue Report</h2>
                             {revenueQuery.isLoading ? (
-                                <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
-                            ) : (
-                                <pre className="max-h-80 overflow-auto rounded-lg bg-slate-900 p-3 text-xs text-slate-100">
-                                    {JSON.stringify(revenueQuery.data, null, 2)}
-                                </pre>
-                            )}
+                                <div className="flex h-64 items-center justify-center">
+                                    <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+                                </div>
+                            ) : (() => {
+                                const raw = revenueQuery.data as unknown;
+                                const list: Array<Record<string, unknown>> = Array.isArray(raw)
+                                    ? raw
+                                    : raw && typeof raw === "object" && "data" in raw && Array.isArray((raw as { data: unknown[] }).data)
+                                      ? (raw as { data: Array<Record<string, unknown>> }).data
+                                      : raw && typeof raw === "object" && "items" in raw && Array.isArray((raw as { items: unknown[] }).items)
+                                        ? (raw as { items: Array<Record<string, unknown>> }).items
+                                        : [];
+                                const chartPoints = list.map((item) => ({
+                                    date: String(item.date ?? item.period ?? item.label ?? ""),
+                                    revenue: Number(item.revenue ?? item.totalRevenue ?? item.total ?? 0),
+                                }));
+                                if (chartPoints.length === 0) {
+                                    return (
+                                        <p className="py-12 text-center text-sm text-slate-400">
+                                            No revenue data available for this period.
+                                        </p>
+                                    );
+                                }
+                                return (
+                                    <div className="h-72 w-full tabular-nums">
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <AreaChart data={chartPoints}>
+                                                <defs>
+                                                    <linearGradient id="furnitureRevenueFill" x1="0" y1="0" x2="0" y2="1">
+                                                        <stop offset="5%" stopColor="#3525CD" stopOpacity={0.25} />
+                                                        <stop offset="95%" stopColor="#3525CD" stopOpacity={0} />
+                                                    </linearGradient>
+                                                </defs>
+                                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                                                <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
+                                                <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
+                                                <ChartTooltip />
+                                                <Area
+                                                    type="monotone"
+                                                    dataKey="revenue"
+                                                    name="Revenue"
+                                                    stroke="#3525CD"
+                                                    strokeWidth={2}
+                                                    fill="url(#furnitureRevenueFill)"
+                                                />
+                                            </AreaChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                );
+                            })()}
                         </CardBody>
                     </Card>
                     <Card>
-                        <CardBody className="space-y-3">
+                        <CardBody className="space-y-4">
                             <h2 className="text-base font-semibold text-slate-800">Top Selling Products</h2>
                             {topProductsQuery.isLoading ? (
-                                <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
-                            ) : (
-                                <pre className="max-h-80 overflow-auto rounded-lg bg-slate-900 p-3 text-xs text-slate-100">
-                                    {JSON.stringify(topProductsQuery.data, null, 2)}
-                                </pre>
-                            )}
+                                <div className="flex h-64 items-center justify-center">
+                                    <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+                                </div>
+                            ) : (() => {
+                                const raw = topProductsQuery.data as unknown;
+                                const list: Array<Record<string, unknown>> = Array.isArray(raw)
+                                    ? raw
+                                    : raw && typeof raw === "object" && "data" in raw && Array.isArray((raw as { data: unknown[] }).data)
+                                      ? (raw as { data: Array<Record<string, unknown>> }).data
+                                      : raw && typeof raw === "object" && "items" in raw && Array.isArray((raw as { items: unknown[] }).items)
+                                        ? (raw as { items: Array<Record<string, unknown>> }).items
+                                        : [];
+                                if (list.length === 0) {
+                                    return (
+                                        <p className="py-12 text-center text-sm text-slate-400">
+                                            No top selling products data yet.
+                                        </p>
+                                    );
+                                }
+                                return (
+                                    <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                                        {list.map((prod, idx) => {
+                                            const name = String(
+                                                prod.name ??
+                                                    (prod.product as { name?: string } | undefined)?.name ??
+                                                    `Product #${prod.productId ?? idx + 1}`,
+                                            );
+                                            const sold = Number(prod.totalQuantity ?? prod.quantity ?? prod.sold ?? 0);
+                                            const rev = Number(prod.totalRevenue ?? prod.revenue ?? 0);
+                                            return (
+                                                <div key={idx} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                                                    <div className="flex items-center gap-3 min-w-0">
+                                                        <span className="w-6 text-xs font-bold text-slate-400 tabular-nums">
+                                                            #{idx + 1}
+                                                        </span>
+                                                        <span className="font-semibold text-slate-800 truncate">{name}</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-3 shrink-0 text-xs tabular-nums">
+                                                        <Badge variant="info" size="sm">
+                                                            {sold} sold
+                                                        </Badge>
+                                                        {rev > 0 && (
+                                                            <span className="font-bold text-slate-700">
+                                                                {formatMoney(rev)}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                );
+                            })()}
                         </CardBody>
                     </Card>
                 </div>
@@ -417,11 +550,18 @@ export default function FurnitureOrdersPage() {
             </Card>
             )}
 
-            <Modal
+            <Drawer
                 isOpen={Boolean(selectedOrder)}
                 onClose={() => setSelectedOrder(null)}
                 title={selectedOrder ? `Order ${selectedOrder.code}` : "Order"}
-                size="lg"
+                subtitle={selectedOrder ? formatDateTime(selectedOrder.createdAt) : undefined}
+                badge={
+                    selectedOrder ? (
+                        <Badge variant={orderStatusVariant(selectedOrder.status)} size="sm" dot>
+                            {selectedOrder.status}
+                        </Badge>
+                    ) : undefined
+                }
                 footer={
                     <div className="flex flex-wrap justify-between gap-3 w-full">
                         <div>
@@ -435,10 +575,10 @@ export default function FurnitureOrdersPage() {
                                 </Button>
                             )}
                         </div>
-                        <div className="flex gap-3">
+                        <div className="flex gap-2">
                             <Button variant="outline" onClick={() => setSelectedOrder(null)}>Close</Button>
                             <Button onClick={handleUpdateStatus} isLoading={updateStatusMutation.isPending} disabled={!selectedOrder || nextStatus === selectedOrder.status}>
-                                Update status
+                                Update Status
                             </Button>
                         </div>
                     </div>
@@ -446,44 +586,140 @@ export default function FurnitureOrdersPage() {
             >
                 {selectedOrder && (
                     <div className="space-y-5">
+                        {/* Order Status Stepper */}
+                        {(() => {
+                            const isTerminated = selectedOrder.status === "CANCELLED" || selectedOrder.status === "REFUNDED";
+                            const currentIdx = ORDER_FLOW_STEPS.indexOf(selectedOrder.status);
+                            return (
+                                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                                    {isTerminated ? (
+                                        <div className="flex items-center justify-between text-xs">
+                                            <span className="font-semibold text-slate-600">Order Status</span>
+                                            <Badge variant="danger" dot>{selectedOrder.status}</Badge>
+                                        </div>
+                                    ) : (
+                                        <div className="grid grid-cols-5 gap-2">
+                                            {ORDER_FLOW_STEPS.map((step, idx) => {
+                                                const isCompleted = idx < currentIdx;
+                                                const isCurrent = idx === currentIdx;
+                                                return (
+                                                    <div key={step} className="flex flex-col items-center text-center gap-1.5">
+                                                        <div className="flex items-center w-full">
+                                                            <div
+                                                                className={cn(
+                                                                    "h-1.5 flex-1 rounded-full",
+                                                                    idx === 0 ? "opacity-0" : idx <= currentIdx ? "bg-[#3525CD]" : "bg-slate-200",
+                                                                )}
+                                                            />
+                                                            <div
+                                                                className={cn(
+                                                                    "h-6 w-6 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold",
+                                                                    isCurrent
+                                                                        ? "bg-[#3525CD] text-white ring-4 ring-[#3525CD]/15"
+                                                                        : isCompleted
+                                                                          ? "bg-emerald-600 text-white"
+                                                                          : "bg-slate-200 text-slate-500",
+                                                                )}
+                                                            >
+                                                                {isCompleted ? <Check size={12} /> : idx + 1}
+                                                            </div>
+                                                            <div
+                                                                className={cn(
+                                                                    "h-1.5 flex-1 rounded-full",
+                                                                    idx === ORDER_FLOW_STEPS.length - 1 ? "opacity-0" : idx < currentIdx ? "bg-[#3525CD]" : "bg-slate-200",
+                                                                )}
+                                                            />
+                                                        </div>
+                                                        <span
+                                                            className={cn(
+                                                                "text-[10px] font-bold leading-tight",
+                                                                isCurrent ? "text-[#3525CD]" : isCompleted ? "text-slate-700" : "text-slate-400",
+                                                            )}
+                                                        >
+                                                            {step}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })()}
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Customer</p><p className="font-medium text-slate-800">{selectedOrder.user?.name || selectedOrder.shippingName}</p><p className="text-sm text-slate-500">{selectedOrder.user?.email || selectedOrder.contactEmail}</p></div>
-                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Shipping</p><p className="font-medium text-slate-800">{selectedOrder.shippingPhone}</p><p className="text-sm text-slate-500 line-clamp-2">{selectedOrder.shippingAddress}{selectedOrder.shippingCity ? `, ${selectedOrder.shippingCity}` : ""}</p></div>
+                            <div className="min-w-0 rounded-xl border border-slate-200/70 bg-slate-50 p-3.5">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Customer</p>
+                                <p className="mt-1 font-semibold text-sm text-slate-800 min-w-0 break-words">{selectedOrder.user?.name || selectedOrder.shippingName}</p>
+                                <p className="text-xs text-slate-500 min-w-0 break-all">{selectedOrder.user?.email || selectedOrder.contactEmail}</p>
+                            </div>
+                            <div className="min-w-0 rounded-xl border border-slate-200/70 bg-slate-50 p-3.5">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Shipping Address</p>
+                                <p className="mt-1 font-semibold text-sm text-slate-800 min-w-0 break-words">{selectedOrder.shippingPhone}</p>
+                                <p className="text-xs text-slate-500 min-w-0 break-words">{selectedOrder.shippingAddress}{selectedOrder.shippingCity ? `, ${selectedOrder.shippingCity}` : ""}</p>
+                            </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                            <div><p className="text-xs text-slate-500">Total</p><p className="font-semibold text-slate-900">{formatMoney(selectedOrder.totalAmount)}</p></div>
-                            <div><p className="text-xs text-slate-500">Shipping</p><p className="font-semibold text-slate-900">{formatMoney(selectedOrder.shippingFee)}</p></div>
-                            <div><p className="text-xs text-slate-500">Payment</p><Badge variant={paymentStatusVariant(selectedOrder.paymentStatus)}>{selectedOrder.paymentStatus || "UNPAID"}</Badge></div>
-                            <div><p className="text-xs text-slate-500">Method</p><p className="font-medium text-slate-800">{selectedOrder.paymentMethod || "—"}</p></div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-slate-200/70 bg-white p-3.5">
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total</p>
+                                <p className="mt-1 font-bold text-slate-900 tabular-nums break-words">{formatMoney(selectedOrder.totalAmount)}</p>
+                            </div>
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Shipping</p>
+                                <p className="mt-1 font-bold text-slate-900 tabular-nums break-words">{formatMoney(selectedOrder.shippingFee)}</p>
+                            </div>
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Payment</p>
+                                <div className="mt-1">
+                                    <Badge variant={paymentStatusVariant(selectedOrder.paymentStatus)} size="sm">
+                                        {selectedOrder.paymentStatus || "UNPAID"}
+                                    </Badge>
+                                </div>
+                            </div>
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Method</p>
+                                <p className="mt-1 font-semibold text-sm text-slate-800 min-w-0 break-words">
+                                    {selectedOrder.paymentMethod ? selectedOrder.paymentMethod.replace(/_/g, " ") : "—"}
+                                </p>
+                            </div>
                         </div>
 
                         <div>
-                            <p className="mb-2 text-sm font-semibold text-slate-700">Items</p>
-                            <div className="overflow-hidden rounded-xl border border-slate-200">
-                                {(selectedOrder.items ?? []).map((item) => (
-                                    <div key={item.id} className="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-sm last:border-0">
-                                        <span className="text-slate-700">{item.name}</span>
-                                        <span className="text-slate-500">{item.quantity} × {formatMoney(item.price)}</span>
-                                    </div>
-                                ))}
-                                {!(selectedOrder.items ?? []).length && <p className="px-3 py-4 text-sm text-slate-400">No item details</p>}
+                            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Order Items</p>
+                            <div className="overflow-hidden rounded-xl border border-slate-200 divide-y divide-slate-100">
+                                {(selectedOrder.items ?? []).map((item) => {
+                                    const itemImg = (item as { image?: string; product?: { images?: Array<{ url?: string }> } }).image
+                                        || (item as { product?: { images?: Array<{ url?: string }> } }).product?.images?.[0]?.url;
+                                    return (
+                                        <div key={item.id} className="flex items-start sm:items-center justify-between gap-3 px-3.5 py-2.5 text-sm min-w-0">
+                                            <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+                                                {itemImg && (
+                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                    <img src={itemImg} alt={item.name} className="h-9 w-9 rounded-lg object-cover border border-slate-200 shrink-0" />
+                                                )}
+                                                <span className="font-medium text-slate-700 min-w-0 break-words">{item.name}</span>
+                                            </div>
+                                            <span className="text-xs font-semibold text-slate-600 tabular-nums shrink-0">{item.quantity} × {formatMoney(item.price)}</span>
+                                        </div>
+                                    );
+                                })}
+                                {!(selectedOrder.items ?? []).length && <p className="px-3.5 py-4 text-sm text-slate-400">No item details</p>}
                             </div>
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <Select label="New status" value={nextStatus} onChange={(value) => setNextStatus(value as FurnitureOrderStatus)} options={nextStatusOptions.map((value) => ({ value, label: value }))} fullWidth />
-                            <Input label="Note" value={statusNote} onChange={(event) => setStatusNote(event.target.value)} fullWidth />
+                            <Select label="Next Status" value={nextStatus} onChange={(value) => setNextStatus(value as FurnitureOrderStatus)} options={nextStatusOptions.map((value) => ({ value, label: value }))} fullWidth />
+                            <Input label="Internal Note" placeholder="Optional note..." value={statusNote} onChange={(event) => setStatusNote(event.target.value)} fullWidth />
                         </div>
 
                         {(selectedOrder.statusHistory ?? []).length > 0 && (
                             <div>
-                                <p className="mb-2 text-sm font-semibold text-slate-700">History</p>
+                                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Status History</p>
                                 <div className="space-y-2">
                                     {selectedOrder.statusHistory?.slice(0, 5).map((entry) => (
-                                        <div key={entry.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
-                                            <span className="font-medium text-slate-700">{entry.status}</span>
-                                            <span className="text-xs text-slate-500">{formatDateTime(entry.createdAt)}</span>
+                                        <div key={entry.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-xs min-w-0">
+                                            <span className="font-semibold text-slate-700 min-w-0 break-words">{entry.status}</span>
+                                            <span className="text-slate-500 tabular-nums shrink-0">{formatDateTime(entry.createdAt)}</span>
                                         </div>
                                     ))}
                                 </div>
@@ -491,6 +727,50 @@ export default function FurnitureOrdersPage() {
                         )}
                     </div>
                 )}
+            </Drawer>
+
+            <Modal
+                isOpen={Boolean(pendingReturnAction)}
+                onClose={() => setPendingReturnAction(null)}
+                title={
+                    pendingReturnAction?.status === "APPROVED"
+                        ? `Approve Return #${pendingReturnAction.id}`
+                        : `Reject Return #${pendingReturnAction?.id ?? ""}`
+                }
+                size="sm"
+                footer={
+                    <div className="flex justify-end gap-2">
+                        <Button variant="ghost" onClick={() => setPendingReturnAction(null)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            variant={pendingReturnAction?.status === "REJECTED" ? "danger" : "primary"}
+                            isLoading={updateReturnMutation.isPending}
+                            onClick={async () => {
+                                if (!pendingReturnAction) return;
+                                await updateReturnMutation.mutateAsync({
+                                    id: pendingReturnAction.id,
+                                    status: pendingReturnAction.status,
+                                    adminNote: returnAdminNote.trim() || undefined,
+                                });
+                                setPendingReturnAction(null);
+                                setReturnAdminNote("");
+                            }}
+                        >
+                            Confirm {pendingReturnAction?.status === "APPROVED" ? "Approve" : "Reject"}
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-3">
+                    <Input
+                        label="Admin Note (optional)"
+                        placeholder="Add a note for this decision..."
+                        value={returnAdminNote}
+                        onChange={(e) => setReturnAdminNote(e.target.value)}
+                        fullWidth
+                    />
+                </div>
             </Modal>
         </PageWrapper>
     );

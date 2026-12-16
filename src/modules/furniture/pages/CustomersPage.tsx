@@ -26,7 +26,10 @@ import {
 import { furnitureApi } from "../api";
 import { toast } from "@/lib/toast";
 import type { FurnitureUser } from "../types";
-import { Edit, Search, ShieldCheck, Trash2, Users } from "lucide-react";
+import { Calendar, Edit, Mail, Phone, Search, ShieldCheck, Trash2, Users, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { slideInRight } from "@/motion/variants";
+import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
 
@@ -40,16 +43,22 @@ interface CustomerFormState {
     name: string;
     phone: string;
     avatar: string;
-    roleIdsText: string;
+    roleIds: number[];
 }
+
+const DEFAULT_ROLE_PRESETS = [
+    { id: 1, name: "ADMIN" },
+    { id: 2, name: "USER" },
+];
 
 export default function FurnitureCustomersPage() {
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
     const [role, setRole] = useState("USER");
+    const [detailCustomer, setDetailCustomer] = useState<FurnitureUser | null>(null);
     const [editingCustomer, setEditingCustomer] = useState<FurnitureUser | null>(null);
     const [deletingCustomer, setDeletingCustomer] = useState<FurnitureUser | null>(null);
-    const [form, setForm] = useState<CustomerFormState>({ name: "", phone: "", avatar: "", roleIdsText: "" });
+    const [form, setForm] = useState<CustomerFormState>({ name: "", phone: "", avatar: "", roleIds: [] });
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
 
@@ -67,8 +76,19 @@ export default function FurnitureCustomersPage() {
     const updateMutation = useUpdateFurnitureCustomer();
     const deleteMutation = useDeleteFurnitureCustomer();
 
-    const customers = data?.data ?? [];
+    const customers = useMemo(() => data?.data ?? [], [data?.data]);
     const totalPages = Math.max(1, data?.meta.totalPages ?? 1);
+
+    const availableRoles = useMemo(() => {
+        const map = new Map<number, string>();
+        for (const preset of DEFAULT_ROLE_PRESETS) map.set(preset.id, preset.name);
+        for (const c of customers) {
+            for (const r of c.roles ?? []) {
+                map.set(r.id, r.name);
+            }
+        }
+        return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+    }, [customers]);
 
     const customerName = (customer: FurnitureUser) => customer.name?.trim() || customer.email;
 
@@ -78,18 +98,23 @@ export default function FurnitureCustomersPage() {
             name: customer.name ?? "",
             phone: customer.phone ?? "",
             avatar: customer.avatar ?? "",
-            roleIdsText: (customer.roles ?? []).map((r) => r.id).join(", "),
+            roleIds: (customer.roles ?? []).map((r) => r.id),
         });
         setFormError(null);
+    };
+
+    const toggleRoleId = (roleId: number) => {
+        setForm((current) => ({
+            ...current,
+            roleIds: current.roleIds.includes(roleId)
+                ? current.roleIds.filter((id) => id !== roleId)
+                : [...current.roleIds, roleId],
+        }));
     };
 
     const handleSubmit = async () => {
         if (!editingCustomer) return;
         setFormError(null);
-        const parsedRoleIds = form.roleIdsText
-            .split(",")
-            .map((v) => Number(v.trim()))
-            .filter((n) => Number.isInteger(n) && n > 0);
         try {
             await updateMutation.mutateAsync({
                 id: editingCustomer.id,
@@ -97,7 +122,7 @@ export default function FurnitureCustomersPage() {
                     name: form.name.trim() || undefined,
                     phone: form.phone.trim() || null,
                     avatar: form.avatar.trim() || null,
-                    ...(parsedRoleIds.length > 0 ? { roleIds: parsedRoleIds } : {}),
+                    ...(form.roleIds.length > 0 ? { roleIds: form.roleIds } : {}),
                 },
             });
             setEditingCustomer(null);
@@ -124,7 +149,13 @@ export default function FurnitureCustomersPage() {
                 <div className="flex items-center gap-3 min-w-[220px]">
                     <Avatar name={customerName(customer)} src={customer.avatar ?? undefined} size="md" />
                     <div className="min-w-0">
-                        <p className="font-semibold text-slate-800 line-clamp-1">{customerName(customer)}</p>
+                        <button
+                            type="button"
+                            onClick={() => setDetailCustomer(customer)}
+                            className="font-semibold text-slate-800 hover:text-indigo-600 transition-colors line-clamp-1 text-left"
+                        >
+                            {customerName(customer)}
+                        </button>
                         <p className="text-xs text-slate-500">{customer.email}</p>
                     </div>
                 </div>
@@ -227,7 +258,16 @@ export default function FurnitureCustomersPage() {
                     <Input label="Name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} fullWidth />
                     <Input label="Phone" value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} fullWidth />
                     <div className="space-y-2">
-                        <Input label="Avatar URL" value={form.avatar} onChange={(event) => setForm((current) => ({ ...current, avatar: event.target.value }))} fullWidth />
+                        <div className="flex items-end gap-3">
+                            <Avatar
+                                name={form.name || editingCustomer?.email || "Customer"}
+                                src={form.avatar || undefined}
+                                size="md"
+                            />
+                            <div className="flex-1">
+                                <Input label="Avatar URL" value={form.avatar} onChange={(event) => setForm((current) => ({ ...current, avatar: event.target.value }))} fullWidth />
+                            </div>
+                        </div>
                         <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
                             <span>{uploadingAvatar ? "Uploading..." : "Upload Avatar"}</span>
                             <input
@@ -251,12 +291,38 @@ export default function FurnitureCustomersPage() {
                             />
                         </label>
                     </div>
-                    <Input
-                        label="Role IDs (comma-separated, e.g. 1, 2)"
-                        value={form.roleIdsText}
-                        onChange={(event) => setForm((current) => ({ ...current, roleIdsText: event.target.value }))}
-                        fullWidth
-                    />
+                    <div className="space-y-2">
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                            Roles
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                            {availableRoles.map((roleOpt) => {
+                                const checked = form.roleIds.includes(roleOpt.id);
+                                return (
+                                    <button
+                                        key={roleOpt.id}
+                                        type="button"
+                                        onClick={() => toggleRoleId(roleOpt.id)}
+                                        className={cn(
+                                            "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all",
+                                            checked
+                                                ? "border-indigo-600 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-500/15"
+                                                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                                        )}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={checked}
+                                            readOnly
+                                            className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 pointer-events-none"
+                                        />
+                                        <span>{roleOpt.name}</span>
+                                        <span className="text-[10px] opacity-60">#{roleOpt.id}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
                     <Input label="Email" value={editingCustomer?.email ?? ""} disabled fullWidth />
                 </div>
             </Modal>
@@ -269,6 +335,108 @@ export default function FurnitureCustomersPage() {
                 itemName={deletingCustomer ? customerName(deletingCustomer) : undefined}
                 isLoading={deleteMutation.isPending}
             />
+
+            <AnimatePresence>
+                {detailCustomer && (
+                    <>
+                        <motion.div
+                            key="customer-drawer-backdrop"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setDetailCustomer(null)}
+                            className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs"
+                        />
+                        <motion.aside
+                            key="customer-drawer-panel"
+                            variants={slideInRight}
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            className="fixed right-0 top-0 z-50 h-full w-full max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col"
+                        >
+                            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                                <h3 className="text-sm font-bold text-slate-900">Customer Details</h3>
+                                <button
+                                    type="button"
+                                    onClick={() => setDetailCustomer(null)}
+                                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
+                            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                                <div className="flex items-center gap-4">
+                                    <Avatar
+                                        name={customerName(detailCustomer)}
+                                        src={detailCustomer.avatar ?? undefined}
+                                        size="lg"
+                                    />
+                                    <div className="min-w-0">
+                                        <h4 className="text-base font-bold text-slate-900 truncate">
+                                            {customerName(detailCustomer)}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 truncate">{detailCustomer.email}</p>
+                                    </div>
+                                </div>
+                                <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-xs">
+                                    <div className="flex items-center justify-between">
+                                        <span className="flex items-center gap-2 text-slate-500"><Mail size={14} /> Email</span>
+                                        <span className="font-semibold text-slate-800">{detailCustomer.email}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between">
+                                        <span className="flex items-center gap-2 text-slate-500"><Phone size={14} /> Phone</span>
+                                        <span className="font-semibold text-slate-800">{detailCustomer.phone || "—"}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between">
+                                        <span className="flex items-center gap-2 text-slate-500"><Calendar size={14} /> Joined</span>
+                                        <span className="font-semibold text-slate-800 tabular-nums">{formatDateTime(detailCustomer.createdAt)}</span>
+                                    </div>
+                                </div>
+                                <div className="space-y-2">
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Assigned Roles</p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {(detailCustomer.roles ?? []).map((r) => (
+                                            <Badge key={r.id} variant={r.name === "ADMIN" ? "danger" : "info"}>
+                                                {r.name}
+                                            </Badge>
+                                        ))}
+                                        {!(detailCustomer.roles ?? []).length && (
+                                            <span className="text-xs text-slate-400">No roles assigned</span>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="border-t border-slate-100 px-6 py-4 flex items-center justify-end gap-2 bg-slate-50/60">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    icon={Edit}
+                                    onClick={() => {
+                                        const c = detailCustomer;
+                                        setDetailCustomer(null);
+                                        openEdit(c);
+                                    }}
+                                >
+                                    Edit
+                                </Button>
+                                <Button
+                                    variant="danger"
+                                    size="sm"
+                                    icon={Trash2}
+                                    onClick={() => {
+                                        const c = detailCustomer;
+                                        setDetailCustomer(null);
+                                        setDeletingCustomer(c);
+                                    }}
+                                >
+                                    Delete
+                                </Button>
+                            </div>
+                        </motion.aside>
+                    </>
+                )}
+            </AnimatePresence>
         </PageWrapper>
     );
 }

@@ -8,6 +8,9 @@ import { BookOpen, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Button, Card, CardBody, Input, Modal } from "@/components/ui";
+import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
+import { motion } from "framer-motion";
+import { containerVariants, listItem } from "@/motion/variants";
 import { topicsApi, type Topic, type TopicPayload } from "@/lib/api/topics.api";
 import { toast } from "@/lib/toast";
 
@@ -19,6 +22,7 @@ export default function TopicsPage() {
     const queryClient = useQueryClient();
     const [search, setSearch] = useState("");
     const [editingTopic, setEditingTopic] = useState<Topic | null>(null);
+    const [deletingTopic, setDeletingTopic] = useState<Topic | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [form, setForm] = useState({ name: "", description: "" });
 
@@ -117,9 +121,18 @@ export default function TopicsPage() {
                         No topics found.
                     </CardBody>
                 ) : (
-                    <div className="divide-y divide-slate-100">
+                    <motion.div
+                        variants={containerVariants}
+                        initial="initial"
+                        animate="animate"
+                        className="divide-y divide-slate-100"
+                    >
                         {topics.map((topic) => (
-                            <div key={topic.id} className="flex items-start justify-between gap-4 p-5">
+                            <motion.div
+                                key={topic.id}
+                                variants={listItem}
+                                className="flex items-start justify-between gap-4 p-5 hover:bg-slate-50/50 transition-colors"
+                            >
                                 <div className="min-w-0">
                                     <h2 className="font-semibold text-slate-800">{topic.name}</h2>
                                     <p className="mt-1 whitespace-pre-wrap text-sm text-slate-500">
@@ -135,18 +148,14 @@ export default function TopicsPage() {
                                         size="sm"
                                         className="text-red-600 hover:bg-red-50"
                                         disabled={deleteMutation.isPending}
-                                        onClick={() => {
-                                            if (window.confirm(`Delete "${topic.name}"?`)) {
-                                                deleteMutation.mutate(topic.id);
-                                            }
-                                        }}
+                                        onClick={() => setDeletingTopic(topic)}
                                     >
                                         <Trash2 size={15} />
                                     </Button>
                                 </div>
-                            </div>
+                            </motion.div>
                         ))}
-                    </div>
+                    </motion.div>
                 )}
             </Card>
 
@@ -172,7 +181,8 @@ export default function TopicsPage() {
                             value={form.description}
                             onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
                             rows={4}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            placeholder="Write a concise topic description..."
+                            className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 hover:border-slate-300 focus:border-[#3525CD] focus:outline-none focus:ring-2 focus:ring-[#3525CD]/20"
                         />
                     </div>
                     <div className="flex justify-end gap-2 pt-2">
@@ -185,6 +195,19 @@ export default function TopicsPage() {
                     </div>
                 </form>
             </Modal>
+
+            <ConfirmDeleteModal
+                isOpen={!!deletingTopic}
+                onClose={() => setDeletingTopic(null)}
+                onConfirm={async () => {
+                    if (!deletingTopic) return;
+                    await deleteMutation.mutateAsync(deletingTopic.id);
+                    setDeletingTopic(null);
+                }}
+                title="Delete Topic"
+                message={`Are you sure you want to delete "${deletingTopic?.name}"?`}
+                isLoading={deleteMutation.isPending}
+            />
         </PageWrapper>
     );
 }

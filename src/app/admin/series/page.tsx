@@ -9,7 +9,9 @@ import { PageWrapper } from "@/components/layout/PageWrapper";
 import { Card, CardBody, Button, Input, Modal, Badge, Select } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
 import { formatDate, slugify } from "@/lib/utils";
-import { Layers, Plus, Edit, Trash2, Loader2, AlertCircle, ListOrdered, ArrowUp, ArrowDown, X } from "lucide-react";
+import { Layers, Plus, Edit, Trash2, Loader2, AlertCircle, ListOrdered, ArrowUp, ArrowDown, X, Search } from "lucide-react";
+import { motion } from "framer-motion";
+import { layoutTransition } from "@/motion/transitions";
 import { seriesApi } from "@/lib/api/series.api";
 import { usePostList } from "@/modules/techblog/posts/hooks/usePosts";
 import { toast } from "@/lib/toast";
@@ -34,6 +36,7 @@ export default function SeriesPage() {
     const { data: allPosts = [] } = usePostList({ limit: 100 });
     const [managingSeries, setManagingSeries] = useState<Series | null>(null);
     const [selectedPostId, setSelectedPostId] = useState("");
+    const [postSearchQuery, setPostSearchQuery] = useState("");
     const [orderedPostIds, setOrderedPostIds] = useState<string[]>([]);
 
     const { data: seriesDetail, isLoading: isDetailLoading, refetch: refetchDetail } = useQuery({
@@ -352,7 +355,12 @@ export default function SeriesPage() {
                     const postById = new Map(
                         detailPosts.map((sp) => [sp.postId || sp.post?.id || "", sp]),
                     );
-                    const availablePosts = allPosts.filter((p) => !currentIds.includes(p.id));
+                    const availablePosts = allPosts.filter(
+                        (p) =>
+                            !currentIds.includes(p.id) &&
+                            (!postSearchQuery.trim() ||
+                                p.title.toLowerCase().includes(postSearchQuery.trim().toLowerCase())),
+                    );
 
                     const moveItem = (index: number, delta: -1 | 1) => {
                         const target = index + delta;
@@ -365,6 +373,14 @@ export default function SeriesPage() {
 
                     return (
                         <div className="space-y-4">
+                            <Input
+                                placeholder="Filter available posts by title..."
+                                value={postSearchQuery}
+                                onChange={(e) => setPostSearchQuery(e.target.value)}
+                                leftIcon={Search}
+                                size="sm"
+                                fullWidth
+                            />
                             <div className="flex gap-2 items-end">
                                 <div className="flex-1">
                                     <Select
@@ -412,8 +428,10 @@ export default function SeriesPage() {
                                             allPosts.find((p) => p.id === pid)?.title ||
                                             pid;
                                         return (
-                                            <div
+                                            <motion.div
                                                 key={pid}
+                                                layout
+                                                transition={layoutTransition}
                                                 className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50"
                                             >
                                                 <div className="flex items-center gap-2 min-w-0">
@@ -456,7 +474,7 @@ export default function SeriesPage() {
                                                         <X size={14} />
                                                     </Button>
                                                 </div>
-                                            </div>
+                                            </motion.div>
                                         );
                                     })}
                                     {orderedPostIds.length > 0 && (

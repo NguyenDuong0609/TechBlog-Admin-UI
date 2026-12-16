@@ -2,14 +2,17 @@
 
 import {
     ResponsiveContainer,
-    LineChart,
-    Line,
+    BarChart,
+    Bar,
     XAxis,
     YAxis,
     CartesianGrid,
     Tooltip as ChartTooltip,
     Legend,
 } from "recharts";
+import { motion } from "framer-motion";
+import { fadeInUp } from "@/motion/variants";
+import { formatNumber } from "@/lib/utils";
 
 export interface ChartDataPoint {
     name: string;
@@ -21,33 +24,76 @@ interface TrafficChartProps {
     data: ChartDataPoint[];
 }
 
+interface TooltipPayloadItem {
+    name?: string;
+    value?: number;
+    color?: string;
+}
+
+function CustomTrafficTooltip({
+    active,
+    payload,
+    label,
+}: {
+    active?: boolean;
+    payload?: TooltipPayloadItem[];
+    label?: string;
+}) {
+    if (!active || !payload || payload.length === 0) return null;
+
+    return (
+        <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-lg shadow-slate-900/5 text-xs">
+            <p className="font-bold text-slate-900 mb-1.5 tabular-nums">{label}</p>
+            <div className="space-y-1">
+                {payload.map((entry, idx) => (
+                    <div key={idx} className="flex items-center justify-between gap-4">
+                        <span className="flex items-center gap-1.5 text-slate-500 font-medium">
+                            <span
+                                className="h-2 w-2 rounded-full"
+                                style={{ backgroundColor: entry.color }}
+                            />
+                            {entry.name}
+                        </span>
+                        <span className="font-bold text-slate-900 tabular-nums">
+                            {formatNumber(entry.value ?? 0)}
+                        </span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 export default function TrafficChart({ data }: TrafficChartProps) {
     return (
-        <div className="h-80 w-full pt-4">
+        <motion.div
+            variants={fadeInUp}
+            initial="initial"
+            animate="animate"
+            className="h-80 w-full pt-2 tabular-nums"
+        >
             <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <BarChart data={data} barGap={4} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                     <XAxis
                         dataKey="name"
-                        axisLine={false}
+                        axisLine={{ stroke: "#e2e8f0" }}
                         tickLine={false}
-                        tick={{ fill: "#94a3b8", fontSize: 10, fontWeight: 600 }}
-                        dy={10}
+                        tick={{ fill: "#64748b", fontSize: 11, fontWeight: 600 }}
+                        dy={8}
                         interval="preserveStartEnd"
                     />
                     <YAxis
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: "#94a3b8", fontSize: 10, fontWeight: 600 }}
+                        width={46}
+                        allowDecimals={false}
+                        tickFormatter={(value: number) => formatNumber(value)}
+                        tick={{ fill: "#64748b", fontSize: 11, fontWeight: 600 }}
                     />
                     <ChartTooltip
-                        contentStyle={{
-                            backgroundColor: "#fff",
-                            borderRadius: "8px",
-                            border: "1px solid #f1f5f9",
-                            boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.05)",
-                            fontSize: "12px"
-                        }}
+                        cursor={{ fill: "#f1f5f9", opacity: 0.7 }}
+                        content={<CustomTrafficTooltip />}
                     />
                     <Legend
                         verticalAlign="top"
@@ -55,30 +101,33 @@ export default function TrafficChart({ data }: TrafficChartProps) {
                         height={36}
                         iconType="circle"
                         iconSize={8}
-                        wrapperStyle={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}
+                        wrapperStyle={{
+                            fontSize: "11px",
+                            fontWeight: 700,
+                            letterSpacing: "0.02em",
+                            color: "#475569",
+                        }}
                     />
-                    <Line
-                        type="monotone"
+                    <Bar
                         dataKey="views"
-                        name="Exposure (Impressions)"
-                        stroke="var(--chart-1)"
-                        strokeWidth={2}
-                        dot={{ r: 3, fill: "var(--chart-1)", strokeWidth: 2 }}
-                        activeDot={{ r: 5, strokeWidth: 0 }}
-                        animationDuration={1000}
+                        name="Daily Views"
+                        fill="#4f46e5"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={28}
+                        animationDuration={200}
+                        animationEasing="ease-out"
                     />
-                    <Line
-                        type="monotone"
+                    <Bar
                         dataKey="reads"
-                        name="Reading (Engaged)"
-                        stroke="var(--chart-3)"
-                        strokeWidth={2}
-                        strokeDasharray="5 5"
-                        dot={false}
-                        animationDuration={1500}
+                        name="Engaged Reactions"
+                        fill="#06b6d4"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={28}
+                        animationDuration={200}
+                        animationEasing="ease-out"
                     />
-                </LineChart>
+                </BarChart>
             </ResponsiveContainer>
-        </div>
+        </motion.div>
     );
 }

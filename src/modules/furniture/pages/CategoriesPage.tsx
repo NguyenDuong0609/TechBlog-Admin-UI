@@ -28,7 +28,9 @@ import { furnitureApi } from "../api";
 import { toast } from "@/lib/toast";
 import type { CategoryPayload, CategoryUpdatePayload } from "../api";
 import type { FurnitureCategory } from "../types";
-import { Edit, FolderTree, Plus, Search, Trash2 } from "lucide-react";
+import { Edit, Eye, FolderTree, Layers, Plus, Search, Trash2 } from "lucide-react";
+import { motion } from "framer-motion";
+import { containerVariants, fadeInUp } from "@/motion/variants";
 
 const PAGE_SIZE = 10;
 
@@ -220,6 +222,35 @@ export default function FurnitureCategoriesPage() {
                 }
             />
 
+            <motion.div
+                variants={containerVariants}
+                initial="initial"
+                animate="animate"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+            >
+                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Tổng danh mục</p>
+                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{flatCategories.length}</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-indigo-50 text-indigo-600"><FolderTree size={18} /></div>
+                </motion.div>
+                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Danh mục gốc</p>
+                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{flatCategories.filter((c) => c.depth === 0).length}</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-slate-100 text-slate-600"><Layers size={18} /></div>
+                </motion.div>
+                <motion.div variants={fadeInUp} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs flex items-center justify-between">
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Đang hiển thị</p>
+                        <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{filteredCategories.length}</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600"><Eye size={18} /></div>
+                </motion.div>
+            </motion.div>
+
             <Card>
                 <CardBody className="space-y-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -240,6 +271,31 @@ export default function FurnitureCategoriesPage() {
                     {error ? (
                         <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
                             Failed to load categories: {error instanceof Error ? error.message : "Unknown error"}
+                        </div>
+                    ) : !isLoading && filteredCategories.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-14 px-6 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
+                            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white border border-slate-200 text-slate-400 mb-3 shadow-2xs">
+                                <FolderTree size={22} />
+                            </div>
+                            <h3 className="text-sm font-bold text-slate-900">
+                                {search.trim() ? "Không tìm thấy danh mục phù hợp" : "Chưa có danh mục nào"}
+                            </h3>
+                            <p className="mt-1 text-xs text-slate-500 max-w-xs">
+                                {search.trim()
+                                    ? `Không có danh mục nào khớp với "${search}".`
+                                    : "Hãy tạo danh mục đầu tiên để sắp xếp sản phẩm."}
+                            </p>
+                            <div className="mt-4">
+                                {search.trim() ? (
+                                    <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                                        Xóa tìm kiếm
+                                    </Button>
+                                ) : (
+                                    <Button icon={Plus} size="sm" onClick={openCreate}>
+                                        Tạo danh mục đầu tiên
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                     ) : (
                         <>

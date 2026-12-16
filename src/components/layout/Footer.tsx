@@ -1,45 +1,39 @@
+"use client";
+
 import React from "react";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/store/auth.store";
 
 /**
  * Footer component for the admin layout
  */
 export function Footer() {
     const currentYear = new Date().getFullYear();
+    const projectId = useAuthStore((s) => s.projectId);
+    const siteName = projectId === "furniture" ? "Furniture Commerce" : "TechBlog Editorial";
+    const envLabel = process.env.NODE_ENV === "production" ? "Production" : "Workspace";
 
     return (
         <footer
             className={cn(
                 "mt-auto py-4 px-6",
                 "border-t border-slate-200/60",
-                "bg-white/50"
+                "bg-white/60",
             )}
         >
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                <p className="text-sm text-slate-500">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                <p className="text-xs text-slate-500">
                     © {currentYear}{" "}
-                    <span className="font-medium text-slate-700">Admin Dashboard</span>.
-                    All rights reserved.
+                    <span className="font-semibold text-slate-700">{siteName}</span>
+                    {" · "}Admin Control Plane
                 </p>
-                <div className="flex items-center gap-6">
-                    <a
-                        href="#"
-                        className="text-sm text-slate-500 hover:text-slate-700 transition-colors"
-                    >
-                        Documentation
-                    </a>
-                    <a
-                        href="#"
-                        className="text-sm text-slate-500 hover:text-slate-700 transition-colors"
-                    >
-                        Support
-                    </a>
-                    <a
-                        href="#"
-                        className="text-sm text-slate-500 hover:text-slate-700 transition-colors"
-                    >
-                        Privacy
-                    </a>
+                <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                        v1.0
+                    </span>
+                    <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                        {envLabel}
+                    </span>
                 </div>
             </div>
         </footer>

@@ -24,7 +24,9 @@ import {
 } from "@/components/ui";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
 import { formatDate } from "@/lib/utils";
-import { Users, Plus, Search, Edit, Trash2, Loader2, Lock, Unlock, AlertCircle, Upload } from "lucide-react";
+import { Users, Plus, Search, Edit, Trash2, Loader2, Lock, Unlock, AlertCircle, Upload, X, Mail, Calendar, Shield } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { slideInRight } from "@/motion/variants";
 import { usersApi } from "@/modules/techblog/users/api";
 import { toast } from "@/lib/toast";
 import {
@@ -83,6 +85,7 @@ function TechBlogUsersPage() {
     const [uploadingCards, setUploadingCards] = useState(false);
     const [editingUser, setEditingUser] = useState<User | null>(null);
     const [deletingUser, setDeletingUser] = useState<User | null>(null);
+    const [detailUser, setDetailUser] = useState<User | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
 
     const [formData, setFormData] = useState({
@@ -198,7 +201,13 @@ function TechBlogUsersPage() {
                     <div className="flex items-center gap-3">
                         <Avatar name={fullName} src={user.avatar} size="md" />
                         <div>
-                            <p className="font-medium text-slate-800">{fullName}</p>
+                            <button
+                                type="button"
+                                onClick={() => setDetailUser(user)}
+                                className="font-medium text-slate-800 hover:text-indigo-600 transition-colors text-left"
+                            >
+                                {fullName}
+                            </button>
                             <p className="text-xs text-slate-500">
                                 {user.email} {user.username ? `• @${user.username}` : ""}
                             </p>
@@ -513,6 +522,118 @@ function TechBlogUsersPage() {
                     />
                 </div>
             </Modal>
+
+            <AnimatePresence>
+                {detailUser && (
+                    <>
+                        <motion.div
+                            key="user-drawer-backdrop"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setDetailUser(null)}
+                            className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs"
+                        />
+                        <motion.aside
+                            key="user-drawer-panel"
+                            variants={slideInRight}
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            className="fixed right-0 top-0 z-50 h-full w-full max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col"
+                        >
+                            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                                <h3 className="text-sm font-bold text-slate-900">User Details</h3>
+                                <button
+                                    type="button"
+                                    onClick={() => setDetailUser(null)}
+                                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
+                            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                                <div className="flex items-center gap-4">
+                                    <Avatar
+                                        name={getUserFullName(detailUser)}
+                                        src={detailUser.avatar}
+                                        size="lg"
+                                    />
+                                    <div className="min-w-0">
+                                        <h4 className="text-base font-bold text-slate-900 truncate">
+                                            {getUserFullName(detailUser)}
+                                        </h4>
+                                        {detailUser.username && (
+                                            <p className="text-xs font-mono text-slate-500">@{detailUser.username}</p>
+                                        )}
+                                        <div className="mt-1.5 flex items-center gap-1.5">
+                                            <Badge variant={detailUser.isActive ? "success" : "danger"} dot size="sm">
+                                                {detailUser.isActive ? "Active" : "Locked"}
+                                            </Badge>
+                                            <Badge variant="info" size="sm">
+                                                {getUserRoleName(detailUser.role)}
+                                            </Badge>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-xs">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="flex items-center gap-2 text-slate-500"><Mail size={14} /> Email</span>
+                                        <span className="font-semibold text-slate-800 truncate">{detailUser.email}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="flex items-center gap-2 text-slate-500"><Shield size={14} /> Role</span>
+                                        <span className="font-semibold text-slate-800">{getUserRoleName(detailUser.role)}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="flex items-center gap-2 text-slate-500"><Calendar size={14} /> Joined</span>
+                                        <span className="font-semibold text-slate-800 tabular-nums">
+                                            {detailUser.created_at ? formatDate(detailUser.created_at) : "—"}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="border-t border-slate-100 px-6 py-4 flex items-center justify-end gap-2 bg-slate-50/60">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    icon={detailUser.isActive ? Lock : Unlock}
+                                    onClick={async () => {
+                                        await handleToggleStatus(detailUser);
+                                        setDetailUser((prev) => prev ? { ...prev, isActive: !prev.isActive } : null);
+                                    }}
+                                >
+                                    {detailUser.isActive ? "Lock" : "Unlock"}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    icon={Edit}
+                                    onClick={() => {
+                                        const u = detailUser;
+                                        setDetailUser(null);
+                                        handleOpenEdit(u);
+                                    }}
+                                >
+                                    Edit
+                                </Button>
+                                <Button
+                                    variant="danger"
+                                    size="sm"
+                                    icon={Trash2}
+                                    onClick={() => {
+                                        const u = detailUser;
+                                        setDetailUser(null);
+                                        handleOpenDelete(u);
+                                    }}
+                                >
+                                    Delete
+                                </Button>
+                            </div>
+                        </motion.aside>
+                    </>
+                )}
+            </AnimatePresence>
         </PageWrapper>
     );
 }

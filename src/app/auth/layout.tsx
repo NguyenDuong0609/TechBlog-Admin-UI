@@ -1,9 +1,9 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
 import { LayoutDashboard } from "lucide-react";
+import { motion } from "framer-motion";
+import { fadeInUp } from "@/motion/variants";
 
 export default function AuthLayout({
     children,
@@ -34,7 +34,12 @@ export default function AuthLayout({
             </div>
 
             {/* Header/Logo - Subdued branding */}
-            <div className="mb-8 text-center relative z-10">
+            <motion.div
+                variants={fadeInUp}
+                initial="initial"
+                animate="animate"
+                className="mb-8 text-center relative z-10"
+            >
                 <Link
                     href="/"
                     className="group"
@@ -45,17 +50,25 @@ export default function AuthLayout({
                         </div>
                         <div className="mt-1 text-center">
                             <span className="text-sm font-bold tracking-tight text-slate-900 block leading-tight">
-                                Author Node
+                                Workspace Control Plane
+                            </span>
+                            <span className="text-[11px] font-medium text-slate-500 block mt-0.5">
+                                Multi-Site Admin Portal
                             </span>
                         </div>
                     </div>
                 </Link>
-            </div>
+            </motion.div>
 
             {/* Main Content Card - Max-width: 420px */}
-            <div className="w-full max-w-[420px] relative z-10">
+            <motion.div
+                variants={fadeInUp}
+                initial="initial"
+                animate="animate"
+                className="w-full max-w-[420px] relative z-10"
+            >
                 {children}
-            </div>
+            </motion.div>
 
             <div className="mt-12 text-[10px] font-bold uppercase tracking-[0.25em] text-slate-400 relative z-10">
                 Protected Workspace Environment

@@ -20,7 +20,11 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
-import { Button, Card, CardBody, Input, Modal } from "@/components/ui";
+import { Badge, Button, Card, CardBody, Input, Modal, Select } from "@/components/ui";
+import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
+import { motion } from "framer-motion";
+import { transition } from "@/motion/transitions";
+import { cn, formatDate } from "@/lib/utils";
 import {
     contentSourcesApi,
     type ContentSource,
@@ -30,7 +34,6 @@ import {
     type VibloArticlePreview,
 } from "@/lib/api/content-sources.api";
 import { toast } from "@/lib/toast";
-import { formatDate } from "@/lib/utils";
 
 type SourcesTab = "sources" | "articles" | "discover";
 
@@ -40,22 +43,23 @@ function getErrorMessage(error: unknown, fallback: string) {
     return error instanceof Error ? error.message : fallback;
 }
 
+const STATUS_BADGE_MAP: Record<string, "default" | "info" | "success" | "danger" | "warning"> = {
+    DISCOVERED: "default",
+    IMPORTED: "info",
+    DRAFT_CREATED: "success",
+    completed: "success",
+    failed: "danger",
+    active: "info",
+    waiting: "warning",
+    enabled: "success",
+    disabled: "default",
+};
+
 function StatusPill({ status }: { status: string }) {
-    const styles: Record<string, string> = {
-        DISCOVERED: "bg-slate-100 text-slate-600",
-        IMPORTED: "bg-blue-50 text-blue-700",
-        DRAFT_CREATED: "bg-emerald-50 text-emerald-700",
-        completed: "bg-emerald-50 text-emerald-700",
-        failed: "bg-red-50 text-red-700",
-        active: "bg-blue-50 text-blue-700",
-        waiting: "bg-amber-50 text-amber-700",
-        enabled: "bg-emerald-50 text-emerald-700",
-        disabled: "bg-slate-100 text-slate-500",
-    };
     return (
-        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${styles[status] || "bg-slate-100 text-slate-600"}`}>
+        <Badge variant={STATUS_BADGE_MAP[status] || "default"} size="sm" dot>
             {status.replaceAll("_", " ")}
-        </span>
+        </Badge>
     );
 }
 
@@ -63,6 +67,7 @@ export default function ContentSourcesPage() {
     const queryClient = useQueryClient();
     const [activeTab, setActiveTab] = useState<SourcesTab>("sources");
     const [editingSource, setEditingSource] = useState<ContentSource | null>(null);
+    const [deletingSource, setDeletingSource] = useState<ContentSource | null>(null);
     const [isSourceModalOpen, setIsSourceModalOpen] = useState(false);
     const [jobId, setJobId] = useState("");
     const [articleStatus, setArticleStatus] = useState<ExternalArticleStatus | "">("");
@@ -254,7 +259,7 @@ export default function ContentSourcesPage() {
                 }
             />
 
-            <div className="flex flex-wrap gap-2">
+            <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
                 {([
                     ["sources", "Sources"],
                     ["articles", "Imported Articles"],
@@ -264,29 +269,47 @@ export default function ContentSourcesPage() {
                         key={tab}
                         type="button"
                         onClick={() => setTab(tab)}
-                        className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                        className={cn(
+                            "relative rounded-lg px-4 py-2 text-xs font-bold transition-colors",
                             activeTab === tab
-                                ? "bg-indigo-600 text-white shadow-sm"
-                                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
-                        }`}
+                                ? "text-white"
+                                : "text-slate-600 hover:text-slate-900"
+                        )}
                     >
-                        {label}
+                        {activeTab === tab && (
+                            <motion.span
+                                layoutId="content-sources-tab"
+                                className="absolute inset-0 rounded-lg bg-[#3525CD]"
+                                transition={transition}
+                            />
+                        )}
+                        <span className="relative z-10">{label}</span>
                     </button>
                 ))}
             </div>
 
             {jobId && (
-                <Card>
+                <Card
+                    className={cn(
+                        "transition-colors",
+                        jobQuery.data?.state !== "completed" && jobQuery.data?.state !== "failed"
+                            ? "border-[#3525CD]/30 bg-indigo-50/40"
+                            : ""
+                    )}
+                >
                     <CardBody className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
-                            {jobQuery.isFetching ? (
-                                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+                            {jobQuery.data?.state !== "completed" && jobQuery.data?.state !== "failed" ? (
+                                <span className="relative flex h-3 w-3">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#3525CD] opacity-75" />
+                                    <span className="relative inline-flex rounded-full h-3 w-3 bg-[#3525CD]" />
+                                </span>
                             ) : (
                                 <Clock3 className="h-4 w-4 text-slate-500" />
                             )}
                             <div>
                                 <p className="text-sm font-semibold text-slate-800">Refresh job</p>
-                                <p className="text-xs text-slate-500">{jobQuery.data?.id || jobId}</p>
+                                <p className="text-xs text-slate-500 font-mono">{jobQuery.data?.id || jobId}</p>
                                 {jobQuery.data?.failedReason && (
                                     <p className="mt-1 text-xs text-red-600">{jobQuery.data.failedReason}</p>
                                 )}
@@ -377,11 +400,7 @@ export default function ContentSourcesPage() {
                                             size="sm"
                                             className="text-red-600 hover:bg-red-50"
                                             disabled={deleteSourceMutation.isPending}
-                                            onClick={() => {
-                                                if (window.confirm(`Delete "${source.name}"?`)) {
-                                                    deleteSourceMutation.mutate(source.id);
-                                                }
-                                            }}
+                                            onClick={() => setDeletingSource(source)}
                                         >
                                             <Trash2 size={15} />
                                         </Button>
@@ -401,34 +420,36 @@ export default function ContentSourcesPage() {
                             <p className="mt-1 text-sm text-slate-500">Only imported articles can be turned into local drafts.</p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <select
-                                value={selectedSourceId}
-                                onChange={(event) => {
-                                    setSelectedSourceId(event.target.value);
-                                    setArticleOffset(0);
-                                }}
-                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                            >
-                                <option value="">All sources</option>
-                                {sources.map((s) => (
-                                    <option key={s.id} value={s.id}>
-                                        {s.name}
-                                    </option>
-                                ))}
-                            </select>
-                            <select
-                                value={articleStatus}
-                                onChange={(event) => {
-                                    setArticleStatus(event.target.value as ExternalArticleStatus | "");
-                                    setArticleOffset(0);
-                                }}
-                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                            >
-                                <option value="">All statuses</option>
-                                <option value="DISCOVERED">Discovered</option>
-                                <option value="IMPORTED">Imported</option>
-                                <option value="DRAFT_CREATED">Draft created</option>
-                            </select>
+                            <div className="w-48">
+                                <Select
+                                    options={[
+                                        { value: "", label: "All sources" },
+                                        ...sources.map((s) => ({ value: s.id, label: s.name })),
+                                    ]}
+                                    value={selectedSourceId}
+                                    onChange={(val) => {
+                                        setSelectedSourceId(val);
+                                        setArticleOffset(0);
+                                    }}
+                                    fullWidth
+                                />
+                            </div>
+                            <div className="w-44">
+                                <Select
+                                    options={[
+                                        { value: "", label: "All statuses" },
+                                        { value: "DISCOVERED", label: "Discovered" },
+                                        { value: "IMPORTED", label: "Imported" },
+                                        { value: "DRAFT_CREATED", label: "Draft created" },
+                                    ]}
+                                    value={articleStatus}
+                                    onChange={(val) => {
+                                        setArticleStatus(val as ExternalArticleStatus | "");
+                                        setArticleOffset(0);
+                                    }}
+                                    fullWidth
+                                />
+                            </div>
                         </div>
                     </CardBody>
                     {articlesQuery.isLoading ? (
@@ -661,6 +682,19 @@ export default function ContentSourcesPage() {
                     </div>
                 ) : null}
             </Modal>
+
+            <ConfirmDeleteModal
+                isOpen={!!deletingSource}
+                onClose={() => setDeletingSource(null)}
+                onConfirm={async () => {
+                    if (!deletingSource) return;
+                    await deleteSourceMutation.mutateAsync(deletingSource.id);
+                    setDeletingSource(null);
+                }}
+                title="Delete Content Source"
+                message={`Are you sure you want to delete "${deletingSource?.name}"?`}
+                isLoading={deleteSourceMutation.isPending}
+            />
         </PageWrapper>
     );
 }
