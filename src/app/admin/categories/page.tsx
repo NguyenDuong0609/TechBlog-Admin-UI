@@ -182,7 +182,7 @@ function TechBlogCategoriesPage() {
                         onClick={() => handleOpenDelete(category)}
                         className="text-red-500 hover:text-red-600 hover:bg-red-50"
                     >
-                        <Trash2 size={16} />
+                        <Trash2 size={16} /> Delete
                     </Button>
                 </div>
             ),

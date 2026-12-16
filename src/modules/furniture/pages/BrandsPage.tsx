@@ -168,7 +168,7 @@ export default function FurnitureBrandsPage() {
                                             <Edit2 size={14} /> Edit
                                         </Button>
                                         <Button variant="ghost" size="sm" className="text-red-500 hover:bg-red-50" onClick={() => setDeleting(brand)}>
-                                            <Trash2 size={14} />
+                                            <Trash2 size={14} /> Delete
                                         </Button>
                                     </div>
                                 </motion.div>

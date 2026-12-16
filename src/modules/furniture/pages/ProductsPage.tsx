@@ -418,7 +418,7 @@ export default function FurnitureProductsPage() {
                         onClick={() => setDeletingProduct(product)}
                         aria-label="Delete product"
                     >
-                        <Trash2 size={15} />
+                        <Trash2 size={15} /> Delete
                     </Button>
                 </div>
             ),

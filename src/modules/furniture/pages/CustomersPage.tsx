@@ -201,7 +201,7 @@ export default function FurnitureCustomersPage() {
                         onClick={() => setDeletingCustomer(customer)}
                         aria-label="Delete customer"
                     >
-                        <Trash2 size={15} />
+                        <Trash2 size={15} /> Delete
                     </Button>
                 </div>
             ),

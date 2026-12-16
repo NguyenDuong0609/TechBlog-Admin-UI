@@ -257,7 +257,7 @@ function TechBlogUsersPage() {
                         title={user.isActive ? "Lock account" : "Unlock account"}
                         onClick={() => handleToggleStatus(user)}
                     >
-                        {user.isActive ? <Lock size={15} /> : <Unlock size={15} />}
+                        {user.isActive ? <><Lock size={15} /> Lock</> : <><Unlock size={15} /> Unlock</>}
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(user)}>
                         <Edit size={16} /> Edit
@@ -268,7 +268,7 @@ function TechBlogUsersPage() {
                         onClick={() => handleOpenDelete(user)}
                         className="text-red-500 hover:text-red-600 hover:bg-red-50"
                     >
-                        <Trash2 size={16} />
+                        <Trash2 size={16} /> Delete
                     </Button>
                 </div>
             ),

@@ -335,7 +335,7 @@ export default function FurnitureCouponsPage() {
                                                 <Edit2 size={14} /> Edit
                                             </Button>
                                             <Button variant="ghost" size="sm" className="text-red-500 hover:bg-red-50" onClick={() => setDeleting(c)}>
-                                                <Trash2 size={14} />
+                                                <Trash2 size={14} /> Delete
                                             </Button>
                                         </div>
                                     </div>

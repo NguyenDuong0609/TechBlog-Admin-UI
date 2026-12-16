@@ -425,7 +425,7 @@ export default function PostsPage() {
                                 title="Submit for review"
                                 onClick={() => submitPostMutation.mutate(post.id)}
                             >
-                                <Send size={15} className="text-blue-600" />
+                                <Send size={15} className="text-blue-600" /> Submit
                             </Button>
                         )}
                         {!isReviewMode && post.status === "PENDING" && isAdmin && (
@@ -435,12 +435,12 @@ export default function PostsPage() {
                                 title="Approve & Publish"
                                 onClick={() => approvePostMutation.mutate(post.id)}
                             >
-                                <CheckCircle2 size={15} className="text-emerald-600" />
+                                <CheckCircle2 size={15} className="text-emerald-600" /> Approve
                             </Button>
                         )}
                         <Link href={`/admin/posts/${post.id}/edit`}>
                             <Button variant="ghost" size="sm" title="Edit">
-                                <Edit size={15} />
+                                <Edit size={15} /> Edit
                             </Button>
                         </Link>
                         <Dropdown
