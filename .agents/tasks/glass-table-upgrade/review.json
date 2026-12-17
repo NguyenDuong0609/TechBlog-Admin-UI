@@ -3,43 +3,30 @@
   "findings": [
     {
       "id": "F-1",
-      "title": "Icon-only Delete buttons in BrandsPage, CouponsPage, ShippingRulesPage",
-      "files": [
-        "src/modules/furniture/pages/BrandsPage.tsx",
-        "src/modules/furniture/pages/CouponsPage.tsx",
-        "src/modules/furniture/pages/ShippingRulesPage.tsx"
-      ],
-      "evidence": "Each file contains `<Button variant=\"ghost\" size=\"sm\"><Trash2 size={14} /></Button>` with no label text. The Edit button on the same row was updated to include ` Edit` text but the sibling Delete button was not.",
-      "consequence": "Delete actions are reachable by all users but carry no visible label, violating criterion 6 (every action button must have both icon AND label text).",
-      "correction": "Add a text label: `<Trash2 size={14} /> Delete` inside each of the three Delete buttons."
+      "criterion": 6,
+      "file": "src/modules/furniture/pages/CategoriesPage.tsx",
+      "line": 202,
+      "description": "Delete action button in Furniture CategoriesPage renders only <Trash2 size={16} /> with no visible label text. The aria-label is accessibility-only; the visual button is icon-only, violating the requirement that every action button has both icon and label.",
+      "consequence": "The Delete button in the Furniture categories table is visually indistinguishable from other possible icon-only buttons and does not meet the labeled-button standard.",
+      "fix": "Add visible label text: <Trash2 size={16} /> Delete"
     },
     {
       "id": "F-2",
-      "title": "Icon-only Delete button in Furniture CustomersPage",
-      "files": ["src/modules/furniture/pages/CustomersPage.tsx"],
-      "evidence": "Lines ~197-204: `<Button variant=\"ghost\" size=\"sm\" aria-label=\"Delete customer\"><Trash2 size={15} /></Button>` — no visible text label. The Edit button on the same row was updated to include `Edit` text.",
-      "consequence": "Delete customer action has no visible label, violating criterion 6.",
-      "correction": "Add `Delete` text label: `<Trash2 size={15} /> Delete`."
+      "criterion": 6,
+      "file": "src/app/admin/seo/page.tsx",
+      "line": 106,
+      "description": "The 'Optimize' action button in the SEO page has visible text but no icon (no icon prop, no inline icon child). Criterion 6 requires every action button to have both an icon AND label text.",
+      "consequence": "The Optimize button is text-only, inconsistent with the icon+label standard applied to all other action buttons.",
+      "fix": "Add an icon prop, e.g. icon={Edit} or icon={Gauge}, to the Button component: <Button variant=\"ghost\" size=\"sm\" icon={Edit}>Optimize</Button>"
     },
     {
       "id": "F-3",
-      "title": "Icon-only action buttons in TechBlog UsersPage, CategoriesPage, and PostsPage",
-      "files": [
-        "src/app/admin/users/page.tsx",
-        "src/app/admin/categories/page.tsx",
-        "src/app/admin/posts/page.tsx"
-      ],
-      "evidence": "users/page.tsx lines ~259-271: Lock/Unlock (`<Lock>`/`<Unlock>`) and Delete (`<Trash2>`) buttons have no label text. categories/page.tsx lines ~179-185: Delete button has no label text. posts/page.tsx lines ~425-444: Submit-for-review (`<Send>`), Approve (`<CheckCircle2>`), Edit (`<Edit>`), and More-actions (`<MoreHorizontal>`) buttons are all icon-only on each table row.",
-      "consequence": "Multiple reachable action buttons on every row of three separate pages carry no visible label, violating criterion 6.",
-      "correction": "Add label text to each: `<Lock size={15} /> Lock`, `<Unlock size={15} /> Unlock`, `<Trash2 size={16} /> Delete`, `<Send size={15} /> Submit`, `<CheckCircle2 size={15} /> Approve`, `<Edit size={15} /> Edit`. The MoreHorizontal dropdown trigger may keep icon-only as it is a universal pattern for overflow menus, but the primary row actions must carry labels."
-    },
-    {
-      "id": "F-4",
-      "title": "Icon-only Delete button in Furniture ProductsPage",
-      "files": ["src/modules/furniture/pages/ProductsPage.tsx"],
-      "evidence": "Lines ~418-422: `<Button variant=\"ghost\" size=\"sm\" aria-label=\"Delete product\"><Trash2 size={15} /></Button>` — no visible text label. The Reviews and Edit buttons on the same row were updated to carry labels.",
-      "consequence": "Delete product action has no visible label, violating criterion 6.",
-      "correction": "Add `Delete` text label: `<Trash2 size={15} /> Delete`."
+      "criterion": 8,
+      "file": "src/app/admin/posts/page.tsx, src/app/admin/users/page.tsx, src/app/admin/categories/page.tsx",
+      "line": "posts ~line 585, users ~line 285, categories ~line 320",
+      "description": "The Pagination component in all three TechBlog list pages (posts, users, TechBlog categories) is called without totalItems or itemsPerPage props, so the built-in 'Showing X to Y of Z results' text is never rendered. These pages only show a plain count span.",
+      "consequence": "Users cannot see which slice of results they are viewing. The required pagination range text is absent from these three in-scope pages.",
+      "fix": "Pass totalItems and itemsPerPage to each Pagination call. For posts/page.tsx use paginatedPage?.count (or filteredPosts.length in quick-filter mode) as totalItems; for users/page.tsx use totalCount; for categories/page.tsx use filteredCategories.length."
     }
   ],
   "reviewDoc": "d:\\TRAINING\\TechBlog-Admin-UI\\.agents\\tasks\\glass-table-upgrade\\review.md"

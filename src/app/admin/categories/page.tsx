@@ -315,12 +315,21 @@ function TechBlogCategoriesPage() {
                             emptyMessage="No categories found"
                         />
                         <DataTableFooter>
-                            <span className="text-sm text-gray-500">{filteredCategories.length} categories</span>
+                            <span className="text-sm text-gray-500 tabular-nums">
+                                {(() => {
+                                    const total = filteredCategories.length;
+                                    const from = total === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+                                    const to = Math.min(currentPage * itemsPerPage, total);
+                                    return `Showing ${from} to ${to} of ${total} results`;
+                                })()}
+                            </span>
                             {totalPages > 1 && (
                                 <Pagination
                                     currentPage={currentPage}
                                     totalPages={totalPages}
                                     onPageChange={setCurrentPage}
+                                    totalItems={filteredCategories.length}
+                                    itemsPerPage={itemsPerPage}
                                 />
                             )}
                         </DataTableFooter>

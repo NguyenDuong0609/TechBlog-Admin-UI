@@ -370,14 +370,20 @@ function TechBlogUsersPage() {
                     emptyMessage="No users found"
                 />
                 <DataTableFooter className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-xs font-medium text-slate-500 tabular-nums">
-                        {totalCount} user{totalCount === 1 ? "" : "s"}
+                    <span className="text-sm text-gray-500 tabular-nums">
+                        {(() => {
+                            const from = totalCount === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+                            const to = Math.min(currentPage * itemsPerPage, totalCount);
+                            return `Showing ${from} to ${to} of ${totalCount} results`;
+                        })()}
                     </span>
                     {totalPages > 1 && (
                         <Pagination
                             currentPage={currentPage}
                             totalPages={totalPages}
                             onPageChange={setCurrentPage}
+                            totalItems={totalCount}
+                            itemsPerPage={itemsPerPage}
                         />
                     )}
                 </DataTableFooter>

@@ -413,6 +413,7 @@ function SidebarContent({
                                                 animate={{ height: "auto", opacity: 1 }}
                                                 exit={{ height: 0, opacity: 0 }}
                                                 transition={transition}
+                                                layout
                                                 className="overflow-hidden space-y-1"
                                             >
                                                 {group.items.map((item) => (

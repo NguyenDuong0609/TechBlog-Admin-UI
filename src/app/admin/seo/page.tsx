@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/common";
 import { PageWrapper } from "@/components/layout/PageWrapper";
 import { DataTableCard, DataTableFooter, DataTableToolbar, Badge, Table, type TableColumn, Input, Button, GlassStatCard, type GlassStatTone } from "@/components/ui";
-import { Search, Globe, Loader2, CheckCircle2, AlertTriangle, FileText, Gauge } from "lucide-react";
+import { Search, Globe, Loader2, CheckCircle2, AlertTriangle, FileText, Gauge, Pencil } from "lucide-react";
 import { motion } from "framer-motion";
 import { containerVariants, fadeInUp } from "@/motion/variants";
 import { cn } from "@/lib/utils";
@@ -104,7 +104,7 @@ const columns: TableColumn<SEOPost>[] = [
         render: (_, row) => (
             <Link href={`/admin/posts/${row.id}/edit`}>
                 <Button variant="ghost" size="sm">
-                    Optimize
+                    <Pencil className="h-3.5 w-3.5 mr-1" /> Optimize
                 </Button>
             </Link>
         ),

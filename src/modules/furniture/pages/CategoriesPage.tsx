@@ -199,7 +199,7 @@ export default function FurnitureCategoriesPage() {
                         onClick={() => setDeletingCategory(category)}
                         aria-label="Delete category"
                     >
-                        <Trash2 size={16} />
+                        <Trash2 size={16} /> Delete
                     </Button>
                 </div>
             ),

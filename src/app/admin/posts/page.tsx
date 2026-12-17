@@ -659,14 +659,21 @@ export default function PostsPage() {
                     emptyMessage="No posts found"
                 />
                 <DataTableFooter className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-xs font-medium text-slate-500 tabular-nums">
-                        {filteredPosts.length} post{filteredPosts.length === 1 ? "" : "s"}
+                    <span className="text-sm text-gray-500 tabular-nums">
+                        {(() => {
+                            const total = quickFilter === "all" ? (paginatedPage?.count || 0) : filteredPosts.length;
+                            const from = total === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+                            const to = Math.min(currentPage * itemsPerPage, total);
+                            return `Showing ${from} to ${to} of ${total} results`;
+                        })()}
                     </span>
                     {totalPages > 1 && (
                         <Pagination
                             currentPage={currentPage}
                             totalPages={totalPages}
                             onPageChange={setCurrentPage}
+                            totalItems={quickFilter === "all" ? (paginatedPage?.count || 0) : filteredPosts.length}
+                            itemsPerPage={itemsPerPage}
                         />
                     )}
                 </DataTableFooter>
